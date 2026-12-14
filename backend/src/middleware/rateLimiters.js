@@ -1,4 +1,5 @@
 import rateLimit from 'express-rate-limit';
+import { env } from '../config/env.js';
 
 const base = {
   standardHeaders: true,
@@ -9,7 +10,7 @@ const base = {
 // Límite general para toda la API
 export const apiLimiter = rateLimit({
   ...base,
-  limit: 300,
+  limit: env.RATE_LIMIT_API,
   message: { status: 'error', message: 'Demasiadas solicitudes. Intenta más tarde.' },
 });
 

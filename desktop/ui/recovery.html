@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+  <title>Recuperar acceso</title>
+  <style>
+    body { margin: 0; padding: 26px; background: #F5F5F7; color: #1d1d1f; font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    p { margin: 0 0 14px; color: #6e6e73; line-height: 1.45; }
+    label { display: block; font-weight: 600; margin: 12px 0 5px; }
+    input { box-sizing: border-box; width: 100%; height: 42px; padding: 0 12px; border: 1px solid #d2d2d7; border-radius: 10px; font-size: 15px; background: #fff; }
+    input:focus { outline: 2px solid #0B7A90; border-color: transparent; }
+    button { margin-top: 18px; height: 42px; padding: 0 22px; border: 0; border-radius: 21px; background: #0B7A90; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #e8e8ed; color: #1d1d1f; margin-left: 8px; }
+    button:disabled { opacity: .5; cursor: default; }
+    .error { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #fdecea; color: #b3261e; }
+    .result { margin-top: 14px; padding: 14px; border-radius: 12px; background: #fff; text-align: center; }
+    .result code { display: block; margin: 8px 0; font-size: 24px; font-weight: 700; letter-spacing: 2px; user-select: all; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Recuperar acceso</h1>
+  <p>Si el administrador olvidó su contraseña, escribe su correo y el <b>código de recuperación</b> que se mostró cuando se instaló el programa.</p>
+  <form id="form">
+    <label for="email">Correo del usuario</label>
+    <input id="email" type="email" autocomplete="off" required>
+    <label for="code">Código de recuperación</label>
+    <input id="code" type="text" autocomplete="off" placeholder="XXXX-XXXX-XXXX" required>
+    <button id="go" type="submit">Generar contraseña temporal</button><button class="secondary" id="close" type="button">Cerrar</button>
+  </form>
+  <div id="error" class="error" hidden></div>
+  <div id="result" class="result" hidden>
+    Contraseña temporal (anótala; solo se muestra ahora):
+    <code id="password"></code>
+    Al iniciar sesión se le pedirá crear una contraseña propia.
+  </div>
+  <script src="recovery.js"></script>
+</body>
+</html>

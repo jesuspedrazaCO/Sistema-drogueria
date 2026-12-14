@@ -25,11 +25,12 @@ export const initialStockSchema = {
       .array(
         z.strictObject({
           productId: objectIdSchema,
-          quantity: quantitySchema,
+          quantity: quantitySchema, // en cajas, o en unidades si unit = 'unit'
+          unit: z.enum(['pack', 'unit']).default('pack'),
           batchNumber: batchNumberSchema.optional(),
           expirationDate: expirationDateSchema.optional(),
           manufacturingDate: dateOnlySchema.optional(),
-          unitCost: moneySchema.optional(), // sin IVA; si falta se usa el costo del producto
+          unitCost: moneySchema.optional(), // sin IVA, por caja (o por unidad si unit = 'unit'); si falta se usa el costo del producto
         })
       )
       .min(1, 'Agrega al menos un producto')

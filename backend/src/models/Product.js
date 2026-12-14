@@ -34,6 +34,20 @@ const productSchema = new Schema(
     presentation: { type: String, trim: true, maxlength: 100 }, // ej. "Caja x 20 tabletas"
     unit: { type: String, trim: true, maxlength: 20, default: 'unidad' },
 
+    // --- Venta por unidad suelta (tabletas, cápsulas...) ---
+    // El stock SIEMPRE se guarda en unidades. unitsPerPack = unidades que trae una caja
+    // (1 = el producto no se fracciona). costPrice y salePrice siguen siendo por CAJA;
+    // unitSalePrice es el precio de una unidad suelta (con IVA incluido).
+    unitsPerPack: {
+      type: Number,
+      default: 1,
+      min: [1, 'Las unidades por caja deben ser al menos 1'],
+      max: [10000, 'Unidades por caja demasiado grande'],
+      validate: integerValidator,
+    },
+    sellLoose: { type: Boolean, default: false },
+    unitSalePrice: moneyField({ default: undefined }),
+
     // --- Solo droguería (en ferretería se limpian automáticamente) ---
     activeIngredient: { type: String, trim: true, maxlength: 120 }, // principio activo
     concentration: { type: String, trim: true, maxlength: 60 }, // ej. "500 mg"
@@ -99,6 +113,18 @@ productSchema.pre('validate', function () {
     this.requiresPrescription = false;
     this.isControlled = false;
     this.storageCondition = 'ambient';
+  }
+
+  if (this.area !== PRODUCT_AREAS.DROGUERIA) {
+    this.unitsPerPack = 1;
+  }
+  if (this.unitsPerPack <= 1) this.sellLoose = false;
+  if (this.sellLoose) {
+    if (!this.unitSalePrice || this.unitSalePrice <= 0) {
+      this.invalidate('unitSalePrice', 'Indica el precio de la unidad suelta');
+    }
+  } else {
+    this.unitSalePrice = undefined;
   }
 
   if (this.maxStock != null && this.maxStock < this.minStock) {

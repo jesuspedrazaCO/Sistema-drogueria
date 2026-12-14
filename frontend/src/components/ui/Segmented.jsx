@@ -11,8 +11,9 @@ export function Segmented({ label, value, onChange, options, className = '' }) {
               type="button"
               role="radio"
               aria-checked={active}
+              disabled={option.disabled}
               onClick={() => onChange(option.value)}
-              className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium transition ${active ? 'bg-surface text-ink shadow-card' : 'text-ink-mute hover:text-ink'}`}
+              className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${active ? 'bg-surface text-ink shadow-card' : 'text-ink-mute hover:text-ink'}`}
             >
               {option.label}
             </button>

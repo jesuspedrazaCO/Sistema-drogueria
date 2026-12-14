@@ -16,7 +16,10 @@ const purchaseItemSchema = new Schema({
   batchNumber: { type: String, trim: true, uppercase: true, maxlength: 40 },
   expirationDate: { type: Date },
   manufacturingDate: { type: Date },
+  // quantity y unitCost vienen en CAJAS (como la factura del proveedor). unitsPerPack guarda
+  // cuántas unidades traía cada caja al momento de comprar: el stock entra en unidades.
   quantity: { type: Number, required: true, min: 1, validate: integerValidator },
+  unitsPerPack: { type: Number, default: 1, min: 1, validate: integerValidator },
   unitCost: moneyField({ required: true }),
   ivaRate: { type: Number, default: 0, validate: ivaValidator },
   lineSubtotal: moneyField(),

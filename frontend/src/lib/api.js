@@ -62,7 +62,8 @@ const buildUrl = (path, query) => {
   return `${BASE}${path}${qs ? `?${qs}` : ''}`;
 };
 
-async function request(method, path, { body, query, signal, auth = true } = {}) {
+// rawBody: envía un archivo tal cual (Blob/File). asBlob: devuelve el archivo recibido en vez de JSON.
+async function request(method, path, { body, rawBody, asBlob = false, query, signal, auth = true } = {}) {
   const send = () =>
     fetch(buildUrl(path, query), {
       method,
@@ -71,9 +72,10 @@ async function request(method, path, { body, query, signal, auth = true } = {}) 
       headers: {
         Accept: 'application/json',
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(rawBody !== undefined && { 'Content-Type': 'application/octet-stream' }),
         ...(auth && accessToken && { Authorization: `Bearer ${accessToken}` }),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: rawBody !== undefined ? rawBody : body !== undefined ? JSON.stringify(body) : undefined,
     });
 
   let res;
@@ -94,13 +96,28 @@ async function request(method, path, { body, query, signal, auth = true } = {}) 
     throw new ApiError('No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.', 0);
   }
 
+  if (asBlob && res.ok) return res.blob();
   const data = await readJson(res);
   if (!res.ok) throw new ApiError(data?.message ?? 'Ocurrió un error inesperado', res.status, data?.errors);
   return data;
 }
 
+// Descarga un archivo del servidor (con el token de sesión) y lo guarda con el nombre indicado
+export async function downloadFile(path, filename) {
+  const blob = await request('GET', path, { asBlob: true });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export const api = {
   get: (path, options) => request('GET', path, options),
+  upload: (path, file, options) => request('POST', path, { ...options, rawBody: file }),
   post: (path, body, options) => request('POST', path, { ...options, body: body ?? {} }),
   patch: (path, body, options) => request('PATCH', path, { ...options, body }),
 };

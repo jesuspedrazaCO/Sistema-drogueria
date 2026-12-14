@@ -1,0 +1,5 @@
+node_modules/
+build-resources/
+dist-installer/
+vendor/
+.cache/

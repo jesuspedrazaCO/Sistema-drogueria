@@ -19,7 +19,7 @@ const ROLE_HELP = {
 };
 const EMPTY = { name: '', email: '', role: 'vendedor', isActive: true };
 
-export function UserForm({ open, user: target, onClose }) {
+export function UserForm({ open, user: target, onClose, onNoEmail }) {
   const editing = Boolean(target);
   const { user: me } = useAuth();
   const toast = useToast();
@@ -44,7 +44,11 @@ export function UserForm({ open, user: target, onClose }) {
     onSuccess: ({ data }) => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       if (editing) toast.success('Usuario actualizado');
-      else if (data.emailSent === false) toast.error('Usuario creado, pero no se pudo enviar el correo. Usa "Reenviar invitación".');
+      else if (data.emailSent === false) {
+        // Sin correo (modo sin internet o sin configurar): se le asigna una contraseña temporal en el acto
+        if (onNoEmail) onNoEmail(data.user);
+        else toast.error('Usuario creado, pero no se envió el correo. Usa el botón de la llave para darle una contraseña temporal.');
+      }
       else toast.success('Invitación enviada: la persona crea su contraseña desde el correo');
       onClose();
     },

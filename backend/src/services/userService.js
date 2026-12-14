@@ -4,7 +4,8 @@ import { AppError } from '../utils/AppError.js';
 import { AUTH } from '../config/auth.js';
 import { ROLES } from '../config/roles.js';
 import { sendInviteEmail } from '../utils/email.js';
-import { issueResetToken, buildResetLink } from './authService.js';
+import { issueResetToken, buildResetLink, revokeAllSessions } from './authService.js';
+import { generateTemporaryPassword } from '../utils/tokens.js';
 import { audit } from './auditService.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -132,4 +133,36 @@ export async function resendInvite(id, actor, meta) {
   });
 
   return { emailSent };
+}
+
+// Para cuando no hay correo (o el usuario olvidó su clave): el administrador genera una contraseña
+// temporal, se la entrega en persona y el usuario debe cambiarla al entrar. Se muestra una sola vez.
+export async function resetUserPassword(id, actor, meta) {
+  const user = await User.findById(id);
+  if (!user) throw new AppError('Usuario no encontrado', 404);
+  if (String(user._id) === String(actor._id)) {
+    throw new AppError('Para cambiar tu propia contraseña usa "Mi cuenta"', 400);
+  }
+
+  const temporaryPassword = generateTemporaryPassword();
+  user.password = temporaryPassword; // el hook pre-save la encripta y actualiza passwordChangedAt
+  user.mustChangePassword = true;
+  user.failedLoginAttempts = 0;
+  user.lockUntil = undefined;
+  user.passwordResetToken = undefined; // invalida enlaces de recuperación o invitación pendientes
+  user.passwordResetExpires = undefined;
+  await user.save();
+
+  await revokeAllSessions(user._id);
+  await audit({
+    userId: actor._id,
+    userEmail: actor.email,
+    action: 'user_password_reset_by_admin',
+    entity: 'User',
+    entityId: user._id,
+    metadata: { email: user.email },
+    meta,
+  });
+
+  return { user, temporaryPassword };
 }

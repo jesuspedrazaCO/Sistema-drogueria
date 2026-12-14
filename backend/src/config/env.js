@@ -15,6 +15,15 @@ const schema = z.object({
   COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   RESEND_API_KEY: z.string().optional().default(''),
   EMAIL_FROM: z.string().default('Droguería <onboarding@resend.dev>'),
+  // Carpeta para copias de seguridad automáticas (modo escritorio). Vacía = sin copias en disco.
+  // --- Modo escritorio (app instalada en un PC, sin internet) ---
+  HOST: z.string().optional().default(''), // vacío = todas las interfaces; el modo escritorio usa 127.0.0.1
+  SERVE_WEB_DIR: z.string().optional().default(''), // carpeta con la web compilada para servirla desde la API
+  ALLOW_SETUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'), // pantalla de primer uso
+  COOKIE_SECURE: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')),
+  RATE_LIMIT_API: z.coerce.number().int().min(50).default(300), // peticiones por IP cada 15 min
+  BACKUP_DIR: z.string().optional().default(''),
+  BACKUP_KEEP_DAILY: z.coerce.number().int().min(1).max(365).default(30),
 });
 
 const parsed = schema.safeParse(process.env);

@@ -6,6 +6,7 @@ import Login from './pages/Login.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 import NotFound from './pages/NotFound.jsx';
+import Setup from './pages/Setup.jsx';
 
 // Las páginas pesadas (con gráficas) se cargan solo cuando se visitan
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
@@ -33,6 +34,7 @@ export default function App() {
       <Routes>
         <Route element={<GuestOnly />}>
           <Route path="/login" element={<Login />} />
+          <Route path="/configuracion-inicial" element={<Setup />} />
           <Route path="/olvide-mi-contrasena" element={<ForgotPassword />} />
         </Route>
         {/* Visible con o sin sesión: también sirve para aceptar invitaciones */}

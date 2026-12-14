@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -21,7 +22,14 @@ app.set('trust proxy', env.TRUST_PROXY_HOPS);
 app.disable('x-powered-by');
 
 // Seguridad
-app.use(helmet());
+// En modo escritorio la API también sirve la web por http://127.0.0.1, así que no se fuerza https
+app.use(
+  helmet(
+    env.SERVE_WEB_DIR
+      ? { contentSecurityPolicy: { useDefaults: true, directives: { 'upgrade-insecure-requests': null } } }
+      : {}
+  )
+);
 app.use(
   cors({
     origin(origin, callback) {
@@ -50,6 +58,20 @@ if (!env.isProd) app.use(morgan('dev'));
 
 // Rutas
 app.use('/api/v1', routes);
+
+// Modo escritorio: la misma aplicación entrega la web compilada (y deja que React maneje las rutas)
+if (env.SERVE_WEB_DIR) {
+  const indexFile = path.join(env.SERVE_WEB_DIR, 'index.html');
+  app.use(
+    express.static(env.SERVE_WEB_DIR, {
+      index: false,
+      setHeaders: (res, file) => {
+        if (file.endsWith('index.html')) res.set('Cache-Control', 'no-cache');
+      },
+    })
+  );
+  app.get(/^\/(?!api\/).*/, (_req, res) => res.sendFile(indexFile, { headers: { 'Cache-Control': 'no-cache' } }));
+}
 
 // Errores
 app.use(notFound);

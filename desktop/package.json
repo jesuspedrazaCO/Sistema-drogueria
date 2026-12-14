@@ -1,0 +1,45 @@
+{
+  "name": "drogueria-escritorio",
+  "version": "1.0.0",
+  "description": "Droguería: aplicación de escritorio para Windows (funciona sin internet)",
+  "author": "Droguería",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "prepare:resources": "node scripts/prepare.mjs",
+    "dist": "node scripts/prepare.mjs && electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.0.0",
+    "extract-zip": "^2.0.1"
+  },
+  "build": {
+    "appId": "co.drogueria.escritorio",
+    "productName": "Droguería",
+    "copyright": "Droguería",
+    "asar": true,
+    "directories": { "output": "dist-installer", "buildResources": "assets" },
+    "files": ["main.js", "lib/**/*", "ui/**/*", "package.json"],
+    "extraResources": [
+      { "from": "build-resources/backend", "to": "backend", "filter": ["**/*"] },
+      { "from": "build-resources/web", "to": "web", "filter": ["**/*"] },
+      { "from": "build-resources/mongod", "to": "mongod", "filter": ["**/*"] }
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Droguería",
+      "deleteAppDataOnUninstall": false,
+      "language": "3082"
+    }
+  }
+}

@@ -4,7 +4,7 @@ import { api, errorMessage } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { can } from '../../lib/permissions.js';
 import { AREAS, STORAGE, STOCK_STATUS, expiryLabel, expiryTone } from '../../lib/labels.js';
-import { formatCOP, formatDate, formatNumber } from '../../lib/format.js';
+import { formatCOP, formatDate, formatNumber, formatStock, formatUnits } from '../../lib/format.js';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -63,13 +63,18 @@ export function ProductDetail({ id, onClose, onEdit }) {
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-2xl bg-black/[0.03] p-4">
               <p className="text-xs text-ink-mute">En stock</p>
-              <p className="num mt-1 text-2xl font-semibold text-ink">{formatNumber(product.stock)}</p>
-              <p className="text-xs text-ink-mute">Mínimo {formatNumber(product.minStock)}</p>
+              <p className="num mt-1 text-2xl font-semibold leading-tight text-ink">{formatStock(product.stock, product.unitsPerPack)}</p>
+              <p className="text-xs text-ink-mute">
+                {product.unitsPerPack > 1 ? `${formatNumber(product.stock)} u · ` : ''}Mínimo {formatUnits(product.minStock, product.unitsPerPack)}
+              </p>
             </div>
             <div className="rounded-2xl bg-black/[0.03] p-4">
               <p className="text-xs text-ink-mute">Precio</p>
               <p className="num mt-1 text-2xl font-semibold text-ink">{formatCOP(product.salePrice)}</p>
-              <p className="text-xs text-ink-mute">IVA {product.ivaRate}% incl.</p>
+              <p className="text-xs text-ink-mute">
+                IVA {product.ivaRate}% incl.{product.unitsPerPack > 1 ? ` · caja x${formatNumber(product.unitsPerPack)}` : ''}
+              </p>
+              {product.sellLoose && <p className="num text-xs font-medium text-brand-600">Unidad suelta {formatCOP(product.unitSalePrice)}</p>}
             </div>
             {showCosts && (
               <div className="rounded-2xl bg-black/[0.03] p-4">
@@ -108,7 +113,7 @@ export function ProductDetail({ id, onClose, onEdit }) {
                         <p className="text-sm text-ink-mute">Vence {formatDate(batch.expirationDate)}</p>
                       </div>
                       <Badge tone={expiryTone(batch.daysToExpire)}>{expiryLabel(batch.daysToExpire)}</Badge>
-                      <span className="num w-14 text-right font-semibold text-ink">{formatNumber(batch.quantityAvailable)}</span>
+                      <span className="num min-w-14 whitespace-nowrap text-right font-semibold text-ink">{formatStock(batch.quantityAvailable, product.unitsPerPack)}</span>
                     </li>
                   ))}
                 </ul>

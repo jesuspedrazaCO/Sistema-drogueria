@@ -5,7 +5,7 @@ import { round2 } from '../utils/modelHelpers.js';
 import { MOVEMENT_TYPES } from '../config/constants.js';
 import { PERMISSIONS } from '../config/permissions.js';
 import { ROLES } from '../config/roles.js';
-import { receiveStock, removeStock, loadProducts } from './stockService.js';
+import { receiveStock, removeStock, loadProducts, unitCostOf } from './stockService.js';
 import { audit } from './auditService.js';
 
 const auditBase = (user, meta) => ({ userId: user._id, userEmail: user.email, meta });
@@ -28,8 +28,9 @@ async function planFefo(product, quantity, session) {
 
   const sellable = batches.reduce((sum, batch) => sum + batch.quantityAvailable, 0);
   if (sellable < quantity) {
+    const unitsNote = (product.unitsPerPack ?? 1) > 1 ? ' unidades' : '';
     throw new AppError(
-      `Existencias vendibles insuficientes de "${product.name}": hay ${sellable}` +
+      `Existencias vendibles insuficientes de "${product.name}": hay ${sellable}${unitsNote}` +
         (product.stock > sellable ? ` (${product.stock - sellable} están vencidas o bloqueadas)` : ''),
       409
     );
@@ -46,21 +47,25 @@ async function planFefo(product, quantity, session) {
   return plan;
 }
 
+// La fórmula es opcional, salvo en medicamentos de control especial (obligatoria por ley).
+// Si un medicamento con fórmula se vende sin ella, la venta queda marcada y auditada.
 function checkPrescription(products, prescription) {
-  const needsRx = products.some((product) => product.requiresPrescription);
-  const controlled = products.some((product) => product.isControlled);
-  if (!needsRx) return;
+  if (!products.some((product) => product.requiresPrescription)) return { withoutPrescription: false };
 
-  const required = ['formulaNumber', 'doctorName', 'patientName', 'patientDocument'];
-  if (controlled) required.push('doctorLicense', 'issuedAt');
-  const missing = required.filter((field) => !prescription?.[field]);
-  if (missing.length) {
-    throw new AppError(
-      `Esta venta incluye medicamentos con fórmula médica. Faltan datos de la fórmula: ${missing.join(', ')}`,
-      422,
-      { missing }
-    );
+  const provided = Object.values(prescription ?? {}).some(Boolean);
+  if (products.some((product) => product.isControlled)) {
+    const required = ['formulaNumber', 'doctorName', 'patientName', 'patientDocument', 'doctorLicense', 'issuedAt'];
+    const missing = required.filter((field) => !prescription?.[field]);
+    if (missing.length) {
+      throw new AppError(
+        `Esta venta incluye medicamentos de control especial. Faltan datos de la fórmula: ${missing.join(', ')}`,
+        422,
+        { missing }
+      );
+    }
+    return { withoutPrescription: false };
   }
+  return { withoutPrescription: !provided };
 }
 
 export async function createSale(input, user, meta) {
@@ -76,6 +81,7 @@ export async function createSale(input, user, meta) {
   }
 
   let hasControlled = false;
+  let withoutPrescription = false;
   const sale = await withTransaction(async (session) => {
     if (customerId) {
       const customer = await Customer.findById(customerId).session(session);
@@ -89,31 +95,42 @@ export async function createSale(input, user, meta) {
     if (productList.some((product) => product.isControlled) && !PERMISSIONS.sellControlled.includes(user.role)) {
       throw new AppError('Los medicamentos de control especial solo los dispensa el regente', 403);
     }
-    checkPrescription(productList, prescription);
+    ({ withoutPrescription } = checkPrescription(productList, prescription));
     hasControlled = productList.some((product) => product.isControlled);
 
     // Líneas: el precio sale siempre de la base de datos, nunca del cliente
     const lines = [];
     for (const item of items) {
       const product = products.get(String(item.productId));
-      const gross = round2(item.quantity * product.salePrice);
+      const packSize = product.unitsPerPack ?? 1;
+      // Unidad suelta solo si el producto trae varias unidades por caja y está habilitado
+      const loose = item.unit === 'unit' && packSize > 1;
+      if (loose && !product.sellLoose) {
+        throw new AppError(`"${product.name}" no se vende por unidad suelta, solo por caja`, 422);
+      }
+      const unitPrice = loose ? product.unitSalePrice : product.salePrice;
+      const baseQuantity = loose ? item.quantity : item.quantity * packSize;
+      const gross = round2(item.quantity * unitPrice);
       const discount = round2(item.discount ?? 0);
       if (discount > gross) throw new AppError(`El descuento de "${product.name}" supera el valor de la línea`, 422);
 
       const lineTotal = round2(gross - discount);
       const lineSubtotal = round2(lineTotal / (1 + product.ivaRate / 100));
-      const plan = product.trackBatches ? await planFefo(product, item.quantity, session) : [];
+      const plan = product.trackBatches ? await planFefo(product, baseQuantity, session) : [];
 
       lines.push({
         product,
         plan,
-        quantity: item.quantity,
+        baseQuantity,
         data: {
           product: product._id,
           name: product.name,
           area: product.area,
           quantity: item.quantity,
-          unitPrice: product.salePrice,
+          unit: loose ? 'unit' : 'pack',
+          unitsPerPack: packSize,
+          baseQuantity,
+          unitPrice,
           discount,
           ivaRate: product.ivaRate,
           lineSubtotal,
@@ -127,9 +144,9 @@ export async function createSale(input, user, meta) {
                 batchNumber: batch.batchNumber,
                 expirationDate: batch.expirationDate,
                 quantity,
-                unitCost: batch.unitCost ?? product.costPrice,
+                unitCost: batch.unitCost ?? unitCostOf(product),
               }))
-            : [{ quantity: item.quantity, unitCost: product.costPrice }],
+            : [{ quantity: baseQuantity, unitCost: unitCostOf(product) }],
         },
       });
     }
@@ -157,7 +174,8 @@ export async function createSale(input, user, meta) {
       paymentMethod,
       amountReceived: received,
       change: round2(received - total),
-      prescription,
+      prescription: Object.values(prescription ?? {}).some(Boolean) ? prescription : undefined,
+      withoutPrescription,
       notes,
       soldBy: user._id,
     });
@@ -183,7 +201,7 @@ export async function createSale(input, user, meta) {
         await removeStock(
           {
             product: line.product,
-            quantity: line.quantity,
+            quantity: line.baseQuantity,
             type: MOVEMENT_TYPES.SALE,
             reason: `Venta #${receiptNumber}`,
             refModel: 'Sale',
@@ -199,10 +217,10 @@ export async function createSale(input, user, meta) {
     return doc;
   });
 
-  if (hasDiscount || hasControlled) {
+  if (hasDiscount || hasControlled || withoutPrescription) {
     await audit({
       ...auditBase(user, meta),
-      action: hasControlled ? 'sale_controlled' : 'sale_with_discount',
+      action: hasControlled ? 'sale_controlled' : withoutPrescription ? 'sale_without_prescription' : 'sale_with_discount',
       entity: 'Sale',
       entityId: sale._id,
       metadata: { receiptNumber: sale.receiptNumber, total: sale.total, discountTotal: sale.discountTotal },
@@ -248,7 +266,7 @@ export async function voidSale(id, { reason }, user, meta) {
           );
         }
       } else {
-        await receiveStock({ ...base, quantity: item.quantity }, session);
+        await receiveStock({ ...base, quantity: item.baseQuantity ?? item.quantity }, session);
       }
     }
 

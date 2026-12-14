@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '../../lib/api.js';
 import { fieldErrors } from '../../lib/forms.js';
+import { formatCOP } from '../../lib/format.js';
 import { AREAS, IVA_OPTIONS, STORAGE } from '../../lib/labels.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
@@ -14,6 +15,7 @@ const EMPTY = {
   activeIngredient: '', concentration: '', pharmaceuticalForm: '', invimaRegistry: '',
   requiresPrescription: false, isControlled: false, storageCondition: 'ambient',
   costPrice: '', salePrice: '', ivaRate: 0, minStock: '0', maxStock: '', location: '',
+  unitsPerPack: '1', sellLoose: false, unitSalePrice: '',
 };
 const TEXT = ['name', 'sku', 'barcode', 'brand', 'category', 'presentation', 'unit', 'activeIngredient', 'concentration', 'pharmaceuticalForm', 'invimaRegistry', 'location'];
 
@@ -24,6 +26,9 @@ const fromProduct = (product) => ({
   salePrice: String(product.salePrice ?? ''),
   minStock: String(product.minStock ?? 0),
   maxStock: product.maxStock ? String(product.maxStock) : '',
+  unitsPerPack: String(product.unitsPerPack ?? 1),
+  sellLoose: Boolean(product.sellLoose),
+  unitSalePrice: product.unitSalePrice ? String(product.unitSalePrice) : '',
 });
 
 function Check({ label, hint, checked, onChange, disabled }) {
@@ -59,6 +64,11 @@ export function ProductForm({ open, product, onClose }) {
   const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
   const setValue = (field) => (value) => setForm((current) => ({ ...current, [field]: value }));
   const isPharmacy = form.area === 'drogueria';
+  const perPack = isPharmacy ? Math.max(1, Math.floor(Number(form.unitsPerPack) || 1)) : 1;
+  const salePriceNumber = Number(form.salePrice) || 0;
+  // Sugerencia: precio de la caja entre sus unidades, subido a la siguiente centena de $50
+  const suggestedUnitPrice = perPack > 1 && salePriceNumber > 0 ? Math.ceil(salePriceNumber / perPack / 50) * 50 : 0;
+  const stockLocked = editing && product.stock > 0; // con existencias no se puede cambiar el tamaño de la caja
 
   const save = useMutation({
     mutationFn: (body) => (editing ? api.patch(`/products/${product.id}`, body) : api.post('/products', body)),
@@ -95,6 +105,9 @@ export function ProductForm({ open, product, onClose }) {
     if (isPharmacy) {
       body.requiresPrescription = form.requiresPrescription;
       body.isControlled = form.isControlled;
+      if (!stockLocked) body.unitsPerPack = perPack;
+      body.sellLoose = perPack > 1 && form.sellLoose;
+      if (body.sellLoose) body.unitSalePrice = Number(form.unitSalePrice);
     }
     if (!editing) body.area = form.area;
     save.mutate(body);
@@ -112,7 +125,7 @@ export function ProductForm({ open, product, onClose }) {
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" form="product-form" loading={save.isPending} disabled={!form.name.trim() || !form.salePrice}>
+          <Button type="submit" form="product-form" loading={save.isPending} disabled={!form.name.trim() || !form.salePrice || (perPack > 1 && form.sellLoose && !(Number(form.unitSalePrice) > 0))}>
             {editing ? 'Guardar cambios' : 'Crear producto'}
           </Button>
         </>
@@ -152,7 +165,7 @@ export function ProductForm({ open, product, onClose }) {
                 {Object.entries(STORAGE).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
             </div>
-            <Check label="Requiere fórmula médica" hint="Al vender se pedirán los datos de la fórmula." checked={form.requiresPrescription || form.isControlled} disabled={form.isControlled} onChange={setValue('requiresPrescription')} />
+ <Check label="Requiere fórmula médica" hint="Al vender se pueden registrar los datos de la fórmula (opcional). En control especial son obligatorios." checked={form.requiresPrescription || form.isControlled} disabled={form.isControlled} onChange={setValue('requiresPrescription')} />
             <Check label="Medicamento de control especial" hint="Solo lo puede vender el regente o el administrador." checked={form.isControlled} onChange={setValue('isControlled')} />
           </fieldset>
         )}
@@ -163,10 +176,34 @@ export function ProductForm({ open, product, onClose }) {
           <Select label="IVA" value={form.ivaRate} onChange={set('ivaRate')} error={err('ivaRate')}>
             {IVA_OPTIONS.map((rate) => <option key={rate} value={rate}>{rate}%</option>)}
           </Select>
-          <Input label="Stock mínimo" hint="Avisa cuando llegue a esta cantidad" inputMode="numeric" value={form.minStock} onChange={set('minStock')} error={err('minStock')} />
-          <Input label="Stock máximo" inputMode="numeric" value={form.maxStock} onChange={set('maxStock')} error={err('maxStock')} />
+          <Input label={perPack > 1 ? 'Stock mínimo (unidades)' : 'Stock mínimo'} hint="Avisa cuando llegue a esta cantidad" inputMode="numeric" value={form.minStock} onChange={set('minStock')} error={err('minStock')} />
+          <Input label={perPack > 1 ? 'Stock máximo (unidades)' : 'Stock máximo'} inputMode="numeric" value={form.maxStock} onChange={set('maxStock')} error={err('maxStock')} />
           <Input label="Ubicación" placeholder="Estante A2" value={form.location} onChange={set('location')} error={err('location')} />
         </div>
+
+        {isPharmacy && (
+          <fieldset className="space-y-4 rounded-2xl bg-black/[0.03] p-4">
+            <legend className="px-1 text-sm font-semibold text-ink-soft">Venta por unidad suelta</legend>
+            <Input
+              label="Unidades por caja"
+              hint={stockLocked ? 'No se puede cambiar mientras haya existencias.' : 'Cuántas tabletas, cápsulas, etc. trae una caja. Déjalo en 1 si no se fracciona.'}
+              inputMode="numeric"
+              value={form.unitsPerPack}
+              onChange={(e) => setForm((current) => ({ ...current, unitsPerPack: e.target.value.replace(/\D/g, '') }))}
+              error={err('unitsPerPack')}
+              disabled={stockLocked}
+            />
+            {perPack > 1 && (
+              <>
+                <p className="text-sm text-ink-mute">El precio de venta y el costo de arriba son por <strong>caja</strong>. El stock se lleva en unidades.</p>
+                <Check label="Permitir vender por unidad suelta" hint="Por ejemplo, 2 tabletas en lugar de una caja completa." checked={form.sellLoose} onChange={(checked) => setForm((current) => ({ ...current, sellLoose: checked, unitSalePrice: checked && !current.unitSalePrice && suggestedUnitPrice ? String(suggestedUnitPrice) : current.unitSalePrice }))} />
+                {form.sellLoose && (
+                  <Input label="Precio de cada unidad" hint={suggestedUnitPrice ? `Con IVA incluido. Sugerido: ${formatCOP(suggestedUnitPrice)}` : 'Con IVA incluido'} inputMode="decimal" value={form.unitSalePrice} onChange={set('unitSalePrice')} error={err('unitSalePrice')} />
+                )}
+              </>
+            )}
+          </fieldset>
+        )}
       </form>
     </Modal>
   );

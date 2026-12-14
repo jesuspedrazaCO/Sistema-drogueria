@@ -28,7 +28,7 @@ export async function getAlerts(user) {
   const horizon = new Date(now.getTime() + settings.expiryAlertDays * DAY_MS);
   const criticalLimit = now.getTime() + settings.criticalExpiryDays * DAY_MS;
   const withStock = { quantityAvailable: { $gt: 0 } };
-  const productFields = 'name sku area unit';
+  const productFields = 'name sku area unit unitsPerPack';
 
   const [lowStock, outOfStock, expiring, expired] = await Promise.all([
     Product.find({ isActive: true, stock: { $gt: 0 }, $expr: { $lte: ['$stock', '$minStock'] } })

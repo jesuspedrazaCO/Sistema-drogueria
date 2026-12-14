@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { can } from '../../lib/permissions.js';
 import { PAYMENT_METHODS } from '../../lib/labels.js';
-import { formatCOP, formatDate, formatDateTime } from '../../lib/format.js';
+import { formatCOP, formatDate, formatDateTime, formatLineQty } from '../../lib/format.js';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -69,6 +69,7 @@ export function SaleDetail({ id, onClose }) {
             <Badge tone={sale.status === 'voided' ? 'bad' : 'ok'}>{sale.status === 'voided' ? 'Anulada' : 'Completada'}</Badge>
             <Badge>{PAYMENT_METHODS[sale.paymentMethod]}</Badge>
             {sale.prescription?.formulaNumber && <Badge tone="warn">Con fórmula</Badge>}
+            {sale.withoutPrescription && <Badge tone="bad">Sin fórmula</Badge>}
           </div>
 
           <dl className="grid grid-cols-2 gap-4 text-sm">
@@ -80,15 +81,15 @@ export function SaleDetail({ id, onClose }) {
             {sale.items.map((item) => (
               <li key={item.id} className="px-4 py-3">
                 <div className="flex justify-between gap-3">
-                  <p className="min-w-0 font-medium text-ink">{item.quantity} × {item.name}</p>
+                  <p className="min-w-0 font-medium text-ink">{formatLineQty(item.quantity, item)} × {item.name}</p>
                   <p className="num shrink-0 font-semibold text-ink">{formatCOP(item.lineTotal)}</p>
                 </div>
                 <p className="num text-sm text-ink-mute">
-                  {formatCOP(item.unitPrice)} c/u{item.discount > 0 && ` · descuento ${formatCOP(item.discount)}`}
+                  {formatCOP(item.unitPrice)} {item.unitsPerPack > 1 ? (item.unit === 'unit' ? 'por unidad' : `por caja x${item.unitsPerPack}`) : 'c/u'}{item.discount > 0 && ` · descuento ${formatCOP(item.discount)}`}
                 </p>
                 {item.allocations?.filter((a) => a.batchNumber).length > 0 && (
                   <p className="mt-1 text-xs text-ink-mute">
-                    {item.allocations.filter((a) => a.batchNumber).map((a) => `Lote ${a.batchNumber} (${a.quantity}) · vence ${formatDate(a.expirationDate)}`).join(' — ')}
+                    {item.allocations.filter((a) => a.batchNumber).map((a) => `Lote ${a.batchNumber} (${a.quantity}${item.unitsPerPack > 1 ? ' u' : ''}) · vence ${formatDate(a.expirationDate)}`).join(' — ')}
                   </p>
                 )}
               </li>

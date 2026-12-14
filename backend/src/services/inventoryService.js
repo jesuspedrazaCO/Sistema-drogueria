@@ -35,10 +35,12 @@ export async function loadInitialStock({ items, note }, user, meta) {
       if (!product.trackBatches && (item.batchNumber || item.expirationDate)) {
         throw new AppError(`"${product.name}" no maneja lotes ni vencimientos`, 422);
       }
+      // Se cuenta en cajas (por defecto) o en unidades sueltas; el stock siempre entra en unidades
+      const perPack = item.unit === 'unit' ? 1 : product.unitsPerPack ?? 1;
       const { movement } = await receiveStock(
         {
           product,
-          quantity: item.quantity,
+          quantity: item.quantity * perPack,
           type: MOVEMENT_TYPES.INITIAL,
           batchInfo: product.trackBatches
             ? {
@@ -47,7 +49,7 @@ export async function loadInitialStock({ items, note }, user, meta) {
                 manufacturingDate: item.manufacturingDate,
               }
             : undefined,
-          unitCost: item.unitCost,
+          unitCost: item.unitCost == null ? undefined : round2(item.unitCost / perPack),
           reason: note ?? 'Inventario inicial',
           userId: user._id,
         },
@@ -55,7 +57,7 @@ export async function loadInitialStock({ items, note }, user, meta) {
       );
       movements.push(movement);
     }
-    return { movements: movements.length, units: items.reduce((sum, item) => sum + item.quantity, 0) };
+    return { movements: movements.length, units: movements.reduce((sum, movement) => sum + movement.quantity, 0) };
   });
 
   await audit({ ...auditBase(user, meta), action: 'stock_initial_loaded', entity: 'Product', metadata: result });
@@ -240,14 +242,14 @@ export async function listBatches({ page, limit, product, status, days, search, 
       .sort({ expirationDate: 1 })
       .skip((page - 1) * limit)
       .limit(limit)
-      .populate('product', 'name sku area unit'),
+      .populate('product', 'name sku area unit unitsPerPack'),
     Batch.countDocuments(filter),
   ]);
   return { items, total, page, limit, pages: Math.ceil(total / limit) };
 }
 
 export async function getBatch(id) {
-  const batch = await Batch.findById(id).populate('product', 'name sku area unit');
+  const batch = await Batch.findById(id).populate('product', 'name sku area unit unitsPerPack');
   if (!batch) throw new AppError('Lote no encontrado', 404);
   return batch;
 }
@@ -260,7 +262,7 @@ export async function setBatchBlocked(id, { blocked, reason }, user, meta) {
 
   const batch = await Batch.findOneAndUpdate({ _id: id }, update, { returnDocument: 'after' }).populate(
     'product',
-    'name sku area unit'
+    'name sku area unit unitsPerPack'
   );
   if (!batch) throw new AppError('Lote no encontrado', 404);
 
@@ -293,7 +295,7 @@ export async function listMovements({ page, limit, product, batch, type, from, t
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
-      .populate('product', 'name sku area unit')
+      .populate('product', 'name sku area unit unitsPerPack')
       .populate('batch', 'batchNumber expirationDate')
       .populate('performedBy', 'name'),
     StockMovement.countDocuments(filter),

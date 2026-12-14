@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ScrollText } from 'lucide-react';
 import { api, errorMessage } from '../lib/api.js';
 import { MOVEMENT_TYPES } from '../lib/labels.js';
-import { formatCOP, formatDate, formatDateTime, formatNumber } from '../lib/format.js';
+import { formatCOP, formatDate, formatDateTime, formatUnits } from '../lib/format.js';
 import { useDocumentTitle } from '../hooks.js';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { Card } from '../components/ui/Card.jsx';
@@ -70,12 +70,12 @@ export default function Kardex() {
                     {move.reason && <p className="truncate text-sm text-ink-mute">{move.reason}</p>}
                   </div>
                   <div className="flex flex-col items-end gap-1">
-                    <span className={`num text-[17px] font-semibold leading-none ${incoming ? 'text-ok' : 'text-bad'}`}>{incoming ? '+' : '−'}{formatNumber(Math.abs(move.quantity))}</span>
+                    <span className={`num text-[17px] font-semibold leading-none ${incoming ? 'text-ok' : 'text-bad'}`}>{incoming ? '+' : '−'}{formatUnits(Math.abs(move.quantity), move.product?.unitsPerPack)}</span>
                     <Badge tone={incoming ? 'ok' : 'neutral'}>{MOVEMENT_TYPES[move.type] ?? move.type}</Badge>
                   </div>
                   <div className="hidden w-24 text-right sm:block">
                     <p className="text-xs text-ink-mute">Saldo</p>
-                    <p className="num font-medium text-ink">{formatNumber(move.balanceAfter)}</p>
+                    <p className="num font-medium text-ink">{formatUnits(move.balanceAfter, move.product?.unitsPerPack)}</p>
                     {move.unitCost !== undefined && <p className="num text-xs text-ink-mute">{formatCOP(move.unitCost)}</p>}
                   </div>
                 </li>

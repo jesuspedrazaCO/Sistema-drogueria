@@ -7,7 +7,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { can } from '../../lib/permissions.js';
 import { toNumber } from '../../lib/forms.js';
 import { PAYMENT_STATUS, PURCHASE_PAYMENT } from '../../lib/labels.js';
-import { formatCOP, formatDate, formatDateTime } from '../../lib/format.js';
+import { formatCOP, formatDate, formatDateTime, formatLineQty } from '../../lib/format.js';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -83,11 +83,11 @@ export function PurchaseDetail({ id, onClose }) {
             {purchase.items.map((item) => (
               <li key={item.id} className="px-4 py-3">
                 <div className="flex justify-between gap-3">
-                  <p className="min-w-0 font-medium text-ink">{item.quantity} × {item.product?.name}</p>
+                  <p className="min-w-0 font-medium text-ink">{formatLineQty(item.quantity, { unitsPerPack: item.unitsPerPack })} × {item.product?.name}</p>
                   <p className="num shrink-0 font-semibold text-ink">{formatCOP(item.lineTotal)}</p>
                 </div>
                 <p className="num text-sm text-ink-mute">
-                  {formatCOP(item.unitCost)} c/u · IVA {item.ivaRate}%
+                  {formatCOP(item.unitCost)} {item.unitsPerPack > 1 ? `por caja x${item.unitsPerPack}` : 'c/u'} · IVA {item.ivaRate}%
                   {item.batchNumber && ` · lote ${item.batchNumber} vence ${formatDate(item.expirationDate)}`}
                 </p>
               </li>

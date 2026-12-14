@@ -137,10 +137,11 @@ export default function NewPurchase() {
                         <input placeholder="2028-05" maxLength={10} value={line.expiration} onChange={(e) => updateLine(line.key, { expiration: e.target.value })} className={`${cell} mt-1`} />
                       </label>
                     )}
-                    <label className="block text-xs font-medium text-ink-mute">Cantidad
+                    <label className="block text-xs font-medium text-ink-mute">{line.product.unitsPerPack > 1 ? 'Cantidad (cajas)' : 'Cantidad'}
                       <input inputMode="numeric" value={line.quantity} onChange={(e) => updateLine(line.key, { quantity: e.target.value.replace(/\D/g, '') })} className={`${cell} mt-1`} />
+                      {line.product.unitsPerPack > 1 && Number(line.quantity) > 0 && <span className="mt-1 block font-normal">= {Number(line.quantity) * line.product.unitsPerPack} unidades</span>}
                     </label>
-                    <label className="block text-xs font-medium text-ink-mute">Costo sin IVA
+                    <label className="block text-xs font-medium text-ink-mute">{line.product.unitsPerPack > 1 ? 'Costo por caja sin IVA' : 'Costo sin IVA'}
                       <input inputMode="decimal" value={line.unitCost} onChange={(e) => updateLine(line.key, { unitCost: e.target.value })} className={`${cell} mt-1`} />
                     </label>
                     <label className="block text-xs font-medium text-ink-mute">IVA

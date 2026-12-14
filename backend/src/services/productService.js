@@ -68,6 +68,14 @@ export async function updateProduct(id, data, user, meta) {
 
   const before = { costPrice: product.costPrice, salePrice: product.salePrice, ivaRate: product.ivaRate };
 
+  // El stock se guarda en unidades: cambiar las unidades por caja con existencias lo desfasaría.
+  if (data.unitsPerPack !== undefined && data.unitsPerPack !== product.unitsPerPack && product.stock > 0) {
+    throw new AppError(
+      'No puedes cambiar las unidades por caja mientras el producto tenga existencias. Da de baja o vende el stock primero.',
+      409
+    );
+  }
+
   product.set({ ...data, updatedBy: user._id });
   await product.save(); // save() recalcula searchKey y aplica las reglas del modelo
 

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import * as auth from '../controllers/auth.controller.js';
-import { protect } from '../middleware/auth.js';
+import { protectAllowPasswordChange } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { authLimiter } from '../middleware/rateLimiters.js';
 import {
@@ -21,10 +21,10 @@ router.use((_req, res, next) => {
 router.post('/login', authLimiter, validate(loginSchema), auth.login);
 router.post('/refresh', auth.refresh);
 router.post('/logout', auth.logout);
-router.post('/logout-all', protect, auth.logoutAll);
-router.get('/me', protect, auth.me);
+router.post('/logout-all', protectAllowPasswordChange, auth.logoutAll);
+router.get('/me', protectAllowPasswordChange, auth.me);
 router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), auth.forgotPassword);
 router.post('/reset-password', authLimiter, validate(resetPasswordSchema), auth.resetPassword);
-router.post('/change-password', protect, validate(changePasswordSchema), auth.changePassword);
+router.post('/change-password', protectAllowPasswordChange, validate(changePasswordSchema), auth.changePassword);
 
 export default router;

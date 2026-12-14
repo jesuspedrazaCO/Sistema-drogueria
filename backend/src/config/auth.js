@@ -12,7 +12,7 @@ export const AUTH = Object.freeze({
 // La cookie solo viaja a las rutas de autenticación y no es legible desde JavaScript
 const baseCookieOptions = () => ({
   httpOnly: true,
-  secure: env.isProd,
+  secure: env.COOKIE_SECURE ?? env.isProd, // el modo escritorio usa http://127.0.0.1
   sameSite: env.COOKIE_SAMESITE,
   path: '/api/v1/auth',
 });

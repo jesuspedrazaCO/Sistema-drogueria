@@ -15,6 +15,26 @@ export function ProductPicker({ value, onChange, label = 'Filtrar por producto' 
   });
   const results = data?.data.items ?? [];
 
+  // Enter = lector de código de barras (escribe el código y pulsa Enter): se busca en el momento
+  // y se elige el producto de código exacto o el único resultado
+  const onKeyDown = async (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault(); // que el Enter del lector no envíe el formulario de la página
+    const code = text.trim();
+    if (!code) return;
+    try {
+      const { data: found } = await api.get('/products', { query: { search: code, limit: 6 } });
+      const items = found.items;
+      const match = items.find((p) => p.barcode && p.barcode.toLowerCase() === code.toLowerCase()) ?? (items.length === 1 ? items[0] : null);
+      if (match) {
+        onChange(match);
+        setText('');
+      }
+    } catch {
+      // sin resultado: se queda el texto para que el usuario vea la lista
+    }
+  };
+
   if (value) {
     return (
       <div className="flex h-12 items-center gap-3 rounded-xl bg-brand-50 px-4">
@@ -34,6 +54,7 @@ export function ProductPicker({ value, onChange, label = 'Filtrar por producto' 
         placeholder={label}
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onKeyDown={onKeyDown}
         className="h-12 w-full rounded-xl bg-surface px-4 text-[15px] ring-1 ring-inset ring-black/10 placeholder:text-ink-mute/70 focus:outline-none focus:ring-2 focus:ring-brand-500"
       />
       {debounced.trim().length >= 2 && (

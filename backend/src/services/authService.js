@@ -19,7 +19,7 @@ const getDummyHash = async () => {
   return dummyHash;
 };
 
-const revokeAllSessions = (userId) =>
+export const revokeAllSessions = (userId) =>
   Session.updateMany({ user: userId, revokedAt: null }, { $set: { revokedAt: new Date() } });
 
 // Crea una sesión (refresh token) y el access token que la acompaña.
@@ -190,6 +190,7 @@ export async function resetPassword({ token, password }, meta) {
   if (!user || !user.isActive) throw new AppError('El enlace no es válido o ya expiró', 400);
 
   user.password = password; // el hook pre-save la encripta
+  user.mustChangePassword = false;
   user.failedLoginAttempts = 0;
   user.lockUntil = undefined;
   await user.save();
@@ -205,6 +206,7 @@ export async function changePassword(user, { currentPassword, newPassword }, met
   }
 
   full.password = newPassword;
+  full.mustChangePassword = false;
   await full.save();
 
   // Se cierran todas las sesiones y se abre una nueva para este dispositivo

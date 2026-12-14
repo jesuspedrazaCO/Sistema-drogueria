@@ -6,6 +6,7 @@ const { ADMIN, REGENTE, VENDEDOR, CONTADOR } = ROLES;
 // así cambiar un permiso se hace en un solo lugar.
 export const PERMISSIONS = Object.freeze({
   manageUsers: [ADMIN],
+  manageBackups: [ADMIN], // exportar y restaurar toda la base de datos
   manageCatalog: [ADMIN, REGENTE], // productos y proveedores
   manageInventory: [ADMIN, REGENTE], // compras, lotes, ajustes y bajas
   viewInventory: [ADMIN, REGENTE, VENDEDOR, CONTADOR],

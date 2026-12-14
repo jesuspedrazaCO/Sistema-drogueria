@@ -5,7 +5,7 @@ import { api, errorMessage } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { can } from '../../lib/permissions.js';
 import { toNumber } from '../../lib/forms.js';
-import { formatCOP } from '../../lib/format.js';
+import { formatCOP, formatStock } from '../../lib/format.js';
 import { useDebounced, useDocumentTitle, useIsDesktop } from '../../hooks.js';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { SearchInput } from '../../components/ui/SearchInput.jsx';
@@ -13,7 +13,7 @@ import { Skeleton } from '../../components/ui/Skeleton.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
-import { CartPanel, lineTotal } from './CartPanel.jsx';
+import { CartPanel, lineTotal, maxQuantity } from './CartPanel.jsx';
 import { ReceiptModal } from './ReceiptModal.jsx';
 
 const EMPTY_RX = { formulaNumber: '', doctorName: '', doctorLicense: '', patientName: '', patientDocument: '', issuedAt: '' };
@@ -42,13 +42,18 @@ export default function NewSale() {
   });
   const products = data?.data.items ?? [];
 
+  // ¿Se puede vender algo? Una caja completa, o unidades sueltas si el producto lo permite.
+  const sellable = (product) => product.stock >= (product.unitsPerPack || 1) || (product.sellLoose && product.stock > 0);
+
   const addProduct = (product) => {
-    if (product.stock <= 0 || (product.isControlled && !canControlled)) return;
+    if (!sellable(product) || (product.isControlled && !canControlled)) return;
     setError('');
     setCart((lines) => {
       const existing = lines.find((line) => line.product.id === product.id);
-      if (existing) return lines.map((line) => (line === existing ? { ...line, quantity: Math.min(line.quantity + 1, product.stock) } : line));
-      return [...lines, { product, quantity: 1, discount: 0 }];
+      if (existing) return lines.map((line) => (line === existing ? { ...line, quantity: Math.min(line.quantity + 1, Math.max(1, maxQuantity(line))) } : line));
+      // Por defecto se vende la caja; si ya no queda una caja completa, queda la unidad suelta
+      const unit = product.stock >= (product.unitsPerPack || 1) ? 'pack' : 'unit';
+      return [...lines, { product, quantity: 1, unit, discount: 0 }];
     });
   };
 
@@ -69,12 +74,12 @@ export default function NewSale() {
   const total = cart.reduce((sum, line) => sum + lineTotal(line), 0);
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
 
+  // La fórmula solo es obligatoria en control especial; en los demás medicamentos es opcional
   const rxComplete = useMemo(() => {
-    if (!rxNeeded) return true;
+    if (!controlled) return true;
     const rx = sale.prescription;
-    const required = ['formulaNumber', 'doctorName', 'patientName', 'patientDocument', ...(controlled ? ['doctorLicense', 'issuedAt'] : [])];
-    return required.every((field) => rx[field].trim());
-  }, [rxNeeded, controlled, sale.prescription]);
+    return ['formulaNumber', 'doctorName', 'patientName', 'patientDocument', 'doctorLicense', 'issuedAt'].every((field) => rx[field].trim());
+  }, [controlled, sale.prescription]);
 
   const received = toNumber(sale.amountReceived);
   const cashOk = sale.paymentMethod !== 'cash' || received === undefined || received >= total;
@@ -93,14 +98,15 @@ export default function NewSale() {
   const submit = () => {
     setError('');
     const body = {
-      items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity, ...(line.discount > 0 && { discount: line.discount }) })),
+      items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity, unit: line.unit, ...(line.discount > 0 && { discount: line.discount }) })),
       paymentMethod: sale.paymentMethod,
     };
     if (sale.customer) body.customerId = sale.customer.id;
     if (sale.paymentMethod === 'cash' && received !== undefined) body.amountReceived = received;
     if (sale.notes.trim()) body.notes = sale.notes.trim();
     if (rxNeeded) {
-      body.prescription = Object.fromEntries(Object.entries(sale.prescription).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+      const filled = Object.entries(sale.prescription).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v);
+      if (filled.length) body.prescription = Object.fromEntries(filled);
     }
     create.mutate(body);
   };
@@ -133,7 +139,7 @@ export default function NewSale() {
               ? Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)
               : products.map((product) => {
                   const blocked = product.isControlled && !canControlled;
-                  const out = product.stock <= 0;
+                  const out = !sellable(product);
                   const inCart = cart.find((line) => line.product.id === product.id)?.quantity;
                   return (
                     <button
@@ -147,8 +153,11 @@ export default function NewSale() {
                       <span className="line-clamp-2 pr-7 font-medium leading-snug text-ink">{product.name}</span>
                       <span className="mt-0.5 truncate text-sm text-ink-mute">{[product.presentation, product.brand].filter(Boolean).join(' · ') || ' '}</span>
                       <span className="mt-auto flex items-end justify-between pt-3">
-                        <span className="num text-lg font-semibold text-ink">{formatCOP(product.salePrice)}</span>
-                        {blocked ? <Badge tone="warn"><Lock className="mr-1 h-3 w-3" aria-hidden />Solo regente</Badge> : out ? <Badge tone="bad">Agotado</Badge> : <Badge tone={product.stockStatus === 'low' ? 'warn' : 'neutral'}>{product.stock} disp.</Badge>}
+                        <span className="num text-lg font-semibold text-ink">
+                          {formatCOP(product.salePrice)}
+                          {product.sellLoose && <span className="block text-xs font-medium text-brand-600">Unidad {formatCOP(product.unitSalePrice)}</span>}
+                        </span>
+                        {blocked ? <Badge tone="warn"><Lock className="mr-1 h-3 w-3" aria-hidden />Solo regente</Badge> : out ? <Badge tone="bad">Agotado</Badge> : <Badge tone={product.stockStatus === 'low' ? 'warn' : 'neutral'}>{formatStock(product.stock, product.unitsPerPack)} disp.</Badge>}
                       </span>
                     </button>
                   );

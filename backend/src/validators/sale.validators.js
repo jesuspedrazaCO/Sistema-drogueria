@@ -17,6 +17,7 @@ export { idParamSchema } from './user.validators.js';
 const saleItemSchema = z.strictObject({
   productId: objectIdSchema,
   quantity: quantitySchema,
+  unit: z.enum(['pack', 'unit']).default('pack'), // caja o unidad suelta (solo productos fraccionables)
   discount: moneySchema.optional(), // valor en pesos sobre la línea (requiere permiso)
 });
 

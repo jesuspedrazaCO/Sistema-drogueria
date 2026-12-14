@@ -35,6 +35,8 @@ const userSchema = new Schema(
 
     lastLoginAt: { type: Date },
     passwordChangedAt: { type: Date },
+    // true tras un restablecimiento hecho por el administrador: debe elegir su propia contraseña al entrar
+    mustChangePassword: { type: Boolean, default: false },
 
     // Recuperación de contraseña: se guarda el hash del token, nunca el token
     passwordResetToken: { type: String, select: false },

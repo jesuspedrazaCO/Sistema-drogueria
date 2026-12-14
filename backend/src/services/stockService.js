@@ -10,6 +10,9 @@ import { AppError } from '../utils/AppError.js';
 //   - Nunca queda un stock o una cantidad de lote negativa: la resta solo se aplica si alcanza
 //     (filtro $gte dentro de la misma operación atómica).
 
+// Costo de UNA unidad. costPrice del producto es por caja; el stock y los lotes van por unidad.
+export const unitCostOf = (product) => (product.costPrice ?? 0) / (product.unitsPerPack || 1);
+
 async function recordMovement(data, session) {
   const movement = new StockMovement(data);
   await movement.save({ session });
@@ -53,7 +56,7 @@ export async function receiveStock(
         manufacturingDate: batchInfo.manufacturingDate,
         quantityReceived: quantity,
         quantityAvailable: quantity,
-        unitCost: unitCost ?? product.costPrice,
+        unitCost: unitCost ?? unitCostOf(product),
         supplier: supplierId,
         purchase: purchaseId,
       });
@@ -75,7 +78,7 @@ export async function receiveStock(
       type,
       quantity,
       balanceAfter: updated.stock,
-      unitCost: unitCost ?? batch?.unitCost ?? product.costPrice,
+      unitCost: unitCost ?? batch?.unitCost ?? unitCostOf(product),
       reason,
       refModel,
       refId,
@@ -124,7 +127,7 @@ export async function removeStock(
       type,
       quantity: -quantity,
       balanceAfter: updated.stock,
-      unitCost: batch?.unitCost ?? product.costPrice,
+      unitCost: batch?.unitCost ?? unitCostOf(product),
       reason,
       refModel,
       refId,

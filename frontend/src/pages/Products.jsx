@@ -5,7 +5,7 @@ import { api, errorMessage } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { can } from '../lib/permissions.js';
 import { AREAS, STOCK_STATUS } from '../lib/labels.js';
-import { formatCOP, formatNumber } from '../lib/format.js';
+import { formatCOP, formatStock } from '../lib/format.js';
 import { useDebounced, useDocumentTitle } from '../hooks.js';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { Card } from '../components/ui/Card.jsx';
@@ -89,8 +89,8 @@ export default function Products() {
                       <p className="num font-medium text-ink">{formatCOP(product.salePrice)}</p>
                       {showCosts && <p className="num text-xs text-ink-mute">Costo {formatCOP(product.costPrice)}</p>}
                     </div>
-                    <div className="flex w-24 flex-col items-end gap-1">
-                      <span className="num text-[17px] font-semibold text-ink">{formatNumber(product.stock)}</span>
+                    <div className="flex w-32 flex-col items-end gap-1">
+                      <span className="num whitespace-nowrap text-[17px] font-semibold text-ink">{formatStock(product.stock, product.unitsPerPack)}</span>
                       <Badge tone={status.tone}>{status.label}</Badge>
                     </div>
                   </button>

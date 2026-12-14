@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { can } from '../lib/permissions.js';
 import { expiryLabel, expiryTone } from '../lib/labels.js';
-import { formatCOP, formatDate, formatNumber } from '../lib/format.js';
+import { formatCOP, formatDate, formatStock } from '../lib/format.js';
 import { useDebounced, useDocumentTitle } from '../hooks.js';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { Card } from '../components/ui/Card.jsx';
@@ -101,11 +101,11 @@ export default function Batches() {
               <li key={batch.id} className="flex items-center gap-4 px-5 py-3.5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-ink">{batch.product?.name ?? 'Producto'}</p>
-                  <p className="text-sm text-ink-mute">Lote {batch.batchNumber} · vence {formatDate(batch.expirationDate)}{batch.unitCost !== undefined && ` · costo ${formatCOP(batch.unitCost)}`}</p>
+                  <p className="text-sm text-ink-mute">Lote {batch.batchNumber} · vence {formatDate(batch.expirationDate)}{batch.unitCost !== undefined && ` · costo ${formatCOP(batch.unitCost)}${batch.product?.unitsPerPack > 1 ? ' por unidad' : ''}`}</p>
                   {batch.isBlocked && <p className="text-sm text-bad">Bloqueado{batch.blockedReason ? `: ${batch.blockedReason}` : ''}</p>}
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <span className="num text-[17px] font-semibold leading-none text-ink">{formatNumber(batch.quantityAvailable)}</span>
+                  <span className="num text-[17px] font-semibold leading-none text-ink">{formatStock(batch.quantityAvailable, batch.product?.unitsPerPack)}</span>
                   <Badge tone={expiryTone(batch.daysToExpire)}>{expiryLabel(batch.daysToExpire)}</Badge>
                 </div>
                 {canManage && (

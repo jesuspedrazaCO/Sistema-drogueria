@@ -21,5 +21,6 @@ router.post('/', validate(createUserSchema), users.create);
 router.get('/:id', validate(idParamSchema), users.getOne);
 router.patch('/:id', validate(updateUserSchema), users.update);
 router.post('/:id/resend-invite', validate(idParamSchema), users.resendInvite);
+router.post('/:id/reset-password', validate(idParamSchema), users.resetPassword);
 
 export default router;

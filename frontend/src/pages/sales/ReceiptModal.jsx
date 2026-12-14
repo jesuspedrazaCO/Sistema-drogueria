@@ -1,6 +1,6 @@
 import { CircleCheck } from 'lucide-react';
 import { PAYMENT_METHODS } from '../../lib/labels.js';
-import { formatCOP } from '../../lib/format.js';
+import { formatCOP, formatLineQty } from '../../lib/format.js';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 
@@ -18,7 +18,7 @@ export function ReceiptModal({ sale, onClose }) {
           <ul className="divide-y rounded-2xl ring-1 ring-black/[0.06]">
             {sale.items.map((item) => (
               <li key={item.id ?? item.product} className="flex justify-between gap-3 px-4 py-2.5 text-sm">
-                <span className="min-w-0 truncate text-ink">{item.quantity} × {item.name}</span>
+                <span className="min-w-0 truncate text-ink">{formatLineQty(item.quantity, item)} × {item.name}</span>
                 <span className="num text-ink-soft">{formatCOP(item.lineTotal)}</span>
               </li>
             ))}

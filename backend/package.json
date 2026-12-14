@@ -12,7 +12,9 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "create-admin": "node src/scripts/createAdmin.js",
-    "seed": "node src/scripts/seed.js"
+    "seed": "node src/scripts/seed.js",
+    "reset-password": "node src/scripts/resetPassword.js",
+    "backup-now": "node src/scripts/backupNow.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { Spinner } from './ui/Skeleton.jsx';
 import { EmptyState } from './ui/EmptyState.jsx';
 import { ShieldAlert } from 'lucide-react';
+import { ForcePasswordChange } from '../pages/ForcePasswordChange.jsx';
 
 export function FullScreenLoader() {
   return (
@@ -14,10 +15,11 @@ export function FullScreenLoader() {
 
 // Solo usuarios con sesión. Si no hay, va al login y vuelve a donde estaba al entrar.
 export function RequireAuth() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const location = useLocation();
   if (status === 'loading') return <FullScreenLoader />;
   if (status === 'guest') return <Navigate to="/login" replace state={{ from: location }} />;
+  if (user.mustChangePassword) return <ForcePasswordChange />; // contraseña temporal: primero debe cambiarla
   return <Outlet />;
 }
 

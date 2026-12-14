@@ -36,18 +36,18 @@ function rng(seed = 20261108) {
 
 // [nombre, principio activo, categoría, presentación, costo, precio (IVA incl.), IVA, stock mín., extras]
 const PHARMACY = [
-  ['Acetaminofén 500 mg x 100 tabletas', 'Acetaminofén', 'Analgésicos', 'Caja x 100 tabletas', 8500, 13500, 0, 20],
-  ['Ibuprofeno 400 mg x 50 tabletas', 'Ibuprofeno', 'Analgésicos', 'Caja x 50 tabletas', 9000, 15000, 0, 15],
-  ['Naproxeno 250 mg x 30 tabletas', 'Naproxeno', 'Analgésicos', 'Caja x 30 tabletas', 6500, 11000, 0, 10],
+  ['Acetaminofén 500 mg x 100 tabletas', 'Acetaminofén', 'Analgésicos', 'Caja x 100 tabletas', 8500, 13500, 0, 20, { unitsPerPack: 100, sellLoose: true, unitSalePrice: 150 }],
+  ['Ibuprofeno 400 mg x 50 tabletas', 'Ibuprofeno', 'Analgésicos', 'Caja x 50 tabletas', 9000, 15000, 0, 15, { unitsPerPack: 50, sellLoose: true, unitSalePrice: 350 }],
+  ['Naproxeno 250 mg x 30 tabletas', 'Naproxeno', 'Analgésicos', 'Caja x 30 tabletas', 6500, 11000, 0, 10, { unitsPerPack: 30, sellLoose: true, unitSalePrice: 450 }],
   ['Diclofenaco gel 1% 40 g', 'Diclofenaco', 'Analgésicos', 'Tubo x 40 g', 5500, 9500, 0, 10],
   ['Amoxicilina 500 mg x 21 cápsulas', 'Amoxicilina', 'Antibióticos', 'Caja x 21 cápsulas', 12000, 19000, 0, 12, { requiresPrescription: true }],
   ['Azitromicina 500 mg x 3 tabletas', 'Azitromicina', 'Antibióticos', 'Caja x 3 tabletas', 14000, 22000, 0, 8, { requiresPrescription: true }],
-  ['Loratadina 10 mg x 10 tabletas', 'Loratadina', 'Antialérgicos', 'Caja x 10 tabletas', 2500, 5000, 0, 15],
-  ['Cetirizina 10 mg x 10 tabletas', 'Cetirizina', 'Antialérgicos', 'Caja x 10 tabletas', 3000, 6000, 0, 15],
+  ['Loratadina 10 mg x 10 tabletas', 'Loratadina', 'Antialérgicos', 'Caja x 10 tabletas', 2500, 5000, 0, 15, { unitsPerPack: 10, sellLoose: true, unitSalePrice: 600 }],
+  ['Cetirizina 10 mg x 10 tabletas', 'Cetirizina', 'Antialérgicos', 'Caja x 10 tabletas', 3000, 6000, 0, 15, { unitsPerPack: 10, sellLoose: true, unitSalePrice: 700 }],
   ['Omeprazol 20 mg x 14 cápsulas', 'Omeprazol', 'Gastrointestinales', 'Caja x 14 cápsulas', 4500, 8500, 0, 15],
   ['Loperamida 2 mg x 12 tabletas', 'Loperamida', 'Gastrointestinales', 'Caja x 12 tabletas', 3500, 6500, 0, 10],
   ['Hioscina 10 mg x 10 tabletas', 'Hioscina', 'Gastrointestinales', 'Caja x 10 tabletas', 5000, 9000, 0, 10, { buy: 0 }],
-  ['Losartán 50 mg x 30 tabletas', 'Losartán', 'Cardiovasculares', 'Caja x 30 tabletas', 5500, 10000, 0, 12, { requiresPrescription: true }],
+  ['Losartán 50 mg x 30 tabletas', 'Losartán', 'Cardiovasculares', 'Caja x 30 tabletas', 5500, 10000, 0, 12, { requiresPrescription: true, unitsPerPack: 30, sellLoose: true, unitSalePrice: 400 }],
   ['Metformina 850 mg x 30 tabletas', 'Metformina', 'Diabetes', 'Caja x 30 tabletas', 6000, 11000, 0, 12, { requiresPrescription: true }],
   ['Salbutamol inhalador 100 mcg', 'Salbutamol', 'Respiratorios', 'Inhalador x 200 dosis', 9000, 16000, 0, 6, { requiresPrescription: true }],
   ['Suero oral sabor frutas 500 ml', 'Sales de rehidratación', 'Hidratación', 'Botella x 500 ml', 2200, 4000, 0, 15, { buy: 6 }],
@@ -102,7 +102,8 @@ export async function runSeed({ log = () => {} } = {}) {
   for (const [name, activeIngredient, category, presentation, costPrice, salePrice, ivaRate, minStock, extra = {}] of PHARMACY) {
     const { buy, ...fields } = extra;
     const product = await Product.create({
-      area: 'drogueria', name, activeIngredient, category, presentation, costPrice, salePrice, ivaRate, minStock,
+      area: 'drogueria', name, activeIngredient, category, presentation, costPrice, salePrice, ivaRate,
+      minStock: minStock * (extra.unitsPerPack ?? 1), // el stock se guarda en unidades
       brand: 'Laboratorio Demo', invimaRegistry: 'INVIMA DEMO', createdBy: users.admin._id, ...fields,
     });
     products.push({ product, buy: buy ?? between(40, 120) });
@@ -159,7 +160,12 @@ export async function runSeed({ log = () => {} } = {}) {
   const sellOne = async (dayOffset) => {
     const lines = new Map();
     for (let i = 0, n = between(1, 4); i < n; i += 1) lines.set(String(pick(sellable).product._id), between(1, 3));
-    const chosen = [...lines].map(([id, quantity]) => ({ productId: id, quantity }));
+    // Los productos fraccionables se venden a menudo por unidad suelta (tabletas)
+    const chosen = [...lines].map(([id, quantity]) => {
+      const entry = products.find((e) => String(e.product._id) === id).product;
+      const loose = entry.sellLoose && random() < 0.6;
+      return { productId: id, quantity: loose ? between(1, 6) : quantity, unit: loose ? 'unit' : 'pack' };
+    });
     const needsRx = chosen.some(({ productId }) => products.find((e) => String(e.product._id) === productId).product.requiresPrescription);
     try {
       const sale = await createSale(
@@ -229,7 +235,8 @@ async function main() {
     }
     if (hasData) {
       console.log(`Borrando datos de "${mongoose.connection.name}"...`);
-      for (const Model of Object.values(models)) await Model.deleteMany({});
+      // Se borra con el driver nativo: los modelos inmutables (auditoría, kardex) bloquean deleteMany de Mongoose
+      for (const Model of Object.values(models)) await Model.collection.deleteMany({});
     }
     console.log('Cargando datos de demostración (puede tardar un par de minutos)...');
     const result = await runSeed({ log: (line) => console.log(` · ${line}`) });

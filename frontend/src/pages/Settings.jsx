@@ -9,6 +9,7 @@ import { Card, CardHeader } from '../components/ui/Card.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Skeleton } from '../components/ui/Skeleton.jsx';
+import { BackupsCard } from './settings/BackupsCard.jsx';
 
 const TEXT = ['businessName', 'nit', 'address', 'city', 'phone', 'email', 'receiptFooter'];
 
@@ -78,6 +79,7 @@ export default function Settings() {
           <div className="flex justify-end"><Button type="submit" size="lg" loading={save.isPending} disabled={!daysOk || form.businessName.trim().length < 2}>Guardar ajustes</Button></div>
         </form>
       )}
+      <div className="mt-4"><BackupsCard /></div>
     </>
   );
 }

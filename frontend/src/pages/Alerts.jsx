@@ -5,7 +5,7 @@ import { api, errorMessage } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { can } from '../lib/permissions.js';
 import { expiryLabel } from '../lib/labels.js';
-import { formatCOP, formatDate, formatNumber } from '../lib/format.js';
+import { formatCOP, formatDate, formatNumber, formatStock, formatUnits } from '../lib/format.js';
 import { useDocumentTitle } from '../hooks.js';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { Card } from '../components/ui/Card.jsx';
@@ -56,7 +56,7 @@ export default function Alerts() {
       title={batch.product?.name ?? 'Producto'}
       subtitle={`Lote ${batch.batchNumber} · vence ${formatDate(batch.expirationDate)}`}
       badge={<Badge tone={batch.isExpired || batch.level === 'critical' ? 'bad' : 'warn'}>{expiryLabel(batch.daysToExpire)}</Badge>}
-      right={formatNumber(batch.quantityAvailable)}
+      right={formatStock(batch.quantityAvailable, batch.product?.unitsPerPack)}
     />
   );
 
@@ -64,7 +64,7 @@ export default function Alerts() {
     expired: (item) => batchRow(item),
     expiring: (item) => batchRow(item),
     out: (item) => <Row key={item.id} title={item.name} subtitle={[item.presentation, item.brand].filter(Boolean).join(' · ')} right={0} />,
-    low: (item) => <Row key={item.id} title={item.name} subtitle={`Mínimo ${formatNumber(item.minStock)}`} right={formatNumber(item.stock)} />,
+    low: (item) => <Row key={item.id} title={item.name} subtitle={`Mínimo ${formatUnits(item.minStock, item.unitsPerPack)}`} right={formatStock(item.stock, item.unitsPerPack)} />,
     payables: (item) => (
       <Row
         key={item.id}

@@ -27,3 +27,9 @@ export const resendInvite = asyncHandler(async (req, res) => {
   const data = await userService.resendInvite(req.params.id, req.user, requestMeta(req));
   res.json({ status: 'success', data });
 });
+
+export const resetPassword = asyncHandler(async (req, res) => {
+  const data = await userService.resetUserPassword(req.params.id, req.user, requestMeta(req));
+  res.set('Cache-Control', 'no-store'); // la contraseña temporal no debe quedar en caché
+  res.json({ status: 'success', data });
+});

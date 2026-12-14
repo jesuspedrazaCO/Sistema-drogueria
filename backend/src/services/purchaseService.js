@@ -71,6 +71,7 @@ export async function createPurchase(input, user, meta) {
           expirationDate: item.expirationDate,
           manufacturingDate: item.manufacturingDate,
           quantity: item.quantity,
+          unitsPerPack: product.unitsPerPack ?? 1,
           unitCost: item.unitCost,
           ivaRate,
           lineSubtotal,
@@ -111,7 +112,8 @@ export async function createPurchase(input, user, meta) {
       const { batch } = await receiveStock(
         {
           product: line.product,
-          quantity: line.item.quantity,
+          // El stock entra en unidades; el costo de cada unidad es el de la caja entre sus unidades
+          quantity: line.item.quantity * line.data.unitsPerPack,
           type: MOVEMENT_TYPES.PURCHASE,
           batchInfo: line.product.trackBatches
             ? {
@@ -120,7 +122,7 @@ export async function createPurchase(input, user, meta) {
                 manufacturingDate: line.item.manufacturingDate,
               }
             : undefined,
-          unitCost: line.item.unitCost,
+          unitCost: round2(line.item.unitCost / line.data.unitsPerPack),
           reason: `Factura ${invoiceNumber}`,
           refModel: 'Purchase',
           refId: doc._id,
@@ -172,7 +174,7 @@ export async function voidPurchase(id, { reason }, user, meta) {
         {
           product,
           batch,
-          quantity: item.quantity,
+          quantity: item.quantity * (item.unitsPerPack ?? 1),
           type: MOVEMENT_TYPES.PURCHASE_VOID,
           reason: `Anulación factura ${doc.invoiceNumber}: ${reason}`,
           refModel: 'Purchase',
@@ -268,7 +270,7 @@ export async function listPurchases({ page, limit, supplier, status, paymentStat
 export async function getPurchase(id) {
   const purchase = await Purchase.findById(id)
     .populate(...POPULATE_SUPPLIER)
-    .populate('items.product', 'name sku area unit')
+    .populate('items.product', 'name sku area unit unitsPerPack')
     .populate('items.batch', 'batchNumber expirationDate quantityAvailable')
     .populate('createdBy', 'name');
   if (!purchase) throw new AppError('Compra no encontrada', 404);

@@ -1,13 +1,17 @@
 import { env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import app from './app.js';
+import { startBackupScheduler } from './services/backupService.js';
 
 const start = async () => {
   await connectDB();
 
-  const server = app.listen(env.PORT, () => {
+  const onListening = () => {
     console.log(`API escuchando en el puerto ${env.PORT} (${env.NODE_ENV})`);
-  });
+  };
+  const server = env.HOST ? app.listen(env.PORT, env.HOST, onListening) : app.listen(env.PORT, onListening);
+
+  startBackupScheduler();
 
   const shutdown = (signal) => {
     console.log(`${signal} recibido. Cerrando servidor...`);

@@ -9,6 +9,7 @@ import { Modal } from '../../components/ui/Modal.jsx';
 import { Input } from '../../components/ui/Input.jsx';
 import { Select } from '../../components/ui/Select.jsx';
 import { Button } from '../../components/ui/Button.jsx';
+import { normalizeExpiration, stockItem } from './stockEntry.js';
 
 const EMPTY = {
   area: 'drogueria', name: '', sku: '', barcode: '', brand: '', category: '', presentation: '', unit: '',
@@ -16,6 +17,7 @@ const EMPTY = {
   requiresPrescription: false, isControlled: false, storageCondition: 'ambient',
   costPrice: '', salePrice: '', ivaRate: 0, minStock: '0', maxStock: '', location: '',
   unitsPerPack: '1', sellLoose: false, unitSalePrice: '',
+  initialQty: '', initialExpiration: '', initialBatch: '',
 };
 const TEXT = ['name', 'sku', 'barcode', 'brand', 'category', 'presentation', 'unit', 'activeIngredient', 'concentration', 'pharmaceuticalForm', 'invimaRegistry', 'location'];
 
@@ -68,18 +70,39 @@ export function ProductForm({ open, product, onClose }) {
   const salePriceNumber = Number(form.salePrice) || 0;
   // Sugerencia: precio de la caja entre sus unidades, subido a la siguiente centena de $50
   const suggestedUnitPrice = perPack > 1 && salePriceNumber > 0 ? Math.ceil(salePriceNumber / perPack / 50) * 50 : 0;
+  const needsExpiry = form.area === 'drogueria';
+  const hasInitial = !editing && Number(form.initialQty) >= 1;
+  const initialInvalid = hasInitial && needsExpiry && !normalizeExpiration(form.initialExpiration);
   const stockLocked = editing && product.stock > 0; // con existencias no se puede cambiar el tamaño de la caja
 
   const save = useMutation({
-    mutationFn: (body) => (editing ? api.patch(`/products/${product.id}`, body) : api.post('/products', body)),
+    mutationFn: async (body) => {
+      if (editing) return api.patch(`/products/${product.id}`, body);
+      const created = await api.post('/products', body);
+      // Si ya llegó mercancía, se carga el stock en el mismo paso
+      if (hasInitial) {
+        try {
+          const item = stockItem({ product: created.data.product, quantity: form.initialQty, batchNumber: form.initialBatch, expiration: form.initialExpiration, unitCost: body.costPrice });
+          await api.post('/inventory/initial-stock', { note: 'Ingreso de mercancía', items: [item] });
+        } catch (err) {
+          err.productCreated = true;
+          throw err;
+        }
+      }
+      return created;
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-      queryClient.invalidateQueries({ queryKey: ['product'] });
-      queryClient.invalidateQueries({ queryKey: ['categories'] });
-      toast.success(editing ? 'Producto actualizado' : 'Producto creado');
+      for (const key of ['products', 'product', 'categories', 'batches', 'alerts', 'dashboard']) queryClient.invalidateQueries({ queryKey: [key] });
+      toast.success(editing ? 'Producto actualizado' : hasInitial ? 'Producto creado y existencias agregadas' : 'Producto creado');
       onClose();
     },
     onError: (err) => {
+      for (const key of ['products', 'categories']) queryClient.invalidateQueries({ queryKey: [key] });
+      if (err.productCreated) {
+        toast.error(`El producto se creó, pero no se pudo agregar el stock: ${errorMessage(err)}. Ábrelo y usa "Agregar existencias".`);
+        onClose();
+        return;
+      }
       setErrors(fieldErrors(err));
       setFormError(errorMessage(err));
     },
@@ -121,12 +144,12 @@ export function ProductForm({ open, product, onClose }) {
       onClose={onClose}
       size="lg"
       title={editing ? 'Editar producto' : 'Nuevo producto'}
-      description={editing ? undefined : 'El stock se carga después con una compra o con el inventario inicial.'}
+      description={editing ? undefined : 'Si ya tienes la mercancía, baja hasta el final y escribe cuántas llegaron.'}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" form="product-form" loading={save.isPending} disabled={!form.name.trim() || !form.salePrice || (perPack > 1 && form.sellLoose && !(Number(form.unitSalePrice) > 0))}>
-            {editing ? 'Guardar cambios' : 'Crear producto'}
+          <Button type="submit" form="product-form" loading={save.isPending} disabled={!form.name.trim() || !form.salePrice || (perPack > 1 && form.sellLoose && !(Number(form.unitSalePrice) > 0)) || initialInvalid}>
+            {editing ? 'Guardar cambios' : hasInitial ? 'Crear y agregar existencias' : 'Crear producto'}
           </Button>
         </>
       }
@@ -202,6 +225,17 @@ export function ProductForm({ open, product, onClose }) {
                 )}
               </>
             )}
+          </fieldset>
+        )}
+        {!editing && (
+          <fieldset className="space-y-4 rounded-2xl bg-brand-50/60 p-4 ring-1 ring-brand-500/20">
+            <legend className="px-1 text-sm font-semibold text-ink-soft">¿Ya tienes la mercancía? (opcional)</legend>
+            <p className="text-sm text-ink-mute">Escribe cuántas llegaron y quedan listas para vender. Si aún no, déjalo vacío.</p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Input label={perPack > 1 ? 'Cantidad (cajas)' : 'Cantidad'} inputMode="numeric" value={form.initialQty} onChange={(e) => setForm((c) => ({ ...c, initialQty: e.target.value.replace(/\D/g, '') }))} />
+              {needsExpiry && <Input label="Vence (mes/año)" placeholder="05/2028" value={form.initialExpiration} onChange={set('initialExpiration')} error={hasInitial && form.initialExpiration && initialInvalid ? 'Ejemplo: 05/2028' : undefined} />}
+              {needsExpiry && <Input label="Lote (opcional)" value={form.initialBatch} onChange={set('initialBatch')} />}
+            </div>
           </fieldset>
         )}
       </form>

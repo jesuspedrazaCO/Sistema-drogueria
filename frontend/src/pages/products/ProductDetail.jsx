@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { PackagePlus, Pencil } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { can } from '../../lib/permissions.js';
@@ -9,6 +10,7 @@ import { Modal } from '../../components/ui/Modal.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Skeleton } from '../../components/ui/Skeleton.jsx';
+import { AddStockModal } from './AddStockModal.jsx';
 
 function Fact({ label, children }) {
   if (children === undefined || children === null || children === '') return null;
@@ -22,6 +24,7 @@ function Fact({ label, children }) {
 
 export function ProductDetail({ id, onClose, onEdit }) {
   const { user } = useAuth();
+  const [adding, setAdding] = useState(false);
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['product', id],
     queryFn: () => api.get(`/products/${id}`),
@@ -33,6 +36,7 @@ export function ProductDetail({ id, onClose, onEdit }) {
   const showCosts = product && product.costPrice !== undefined;
 
   return (
+    <>
     <Modal
       open={Boolean(id)}
       onClose={onClose}
@@ -40,10 +44,19 @@ export function ProductDetail({ id, onClose, onEdit }) {
       title={product?.name ?? 'Producto'}
       description={product ? [product.brand, product.presentation].filter(Boolean).join(' · ') : undefined}
       footer={
-        product && can(user, 'manageCatalog') ? (
-          <Button variant="secondary" onClick={() => onEdit(product)}>
-            <Pencil className="h-4 w-4" aria-hidden /> Editar
-          </Button>
+        product && (can(user, 'manageCatalog') || can(user, 'manageInventory')) ? (
+          <>
+            {can(user, 'manageCatalog') && (
+              <Button variant="secondary" onClick={() => onEdit(product)}>
+                <Pencil className="h-4 w-4" aria-hidden /> Editar
+              </Button>
+            )}
+            {can(user, 'manageInventory') && product.isActive && (
+              <Button onClick={() => setAdding(true)}>
+                <PackagePlus className="h-4 w-4" aria-hidden /> Agregar existencias
+              </Button>
+            )}
+          </>
         ) : undefined
       }
     >
@@ -123,5 +136,7 @@ export function ProductDetail({ id, onClose, onEdit }) {
         </div>
       )}
     </Modal>
+      <AddStockModal product={adding ? product : null} onClose={() => setAdding(false)} />
+    </>
   );
 }

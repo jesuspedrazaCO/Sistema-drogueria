@@ -17,24 +17,42 @@
     .error { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #fdecea; color: #b3261e; }
     .result { margin-top: 14px; padding: 14px; border-radius: 12px; background: #fff; text-align: center; }
     .result code { display: block; margin: 8px 0; font-size: 24px; font-weight: 700; letter-spacing: 2px; user-select: all; }
+    a { color: #0B7A90; font-size: 13px; display: inline-block; margin-top: 8px; }
+    .hint { font-weight: 400; color: #6e6e73; }
+    .challenge { padding: 10px; background: #fff; border-radius: 10px; text-align: center; border: 1px dashed #d2d2d7; }
+    .challenge code { font-size: 20px; font-weight: 700; letter-spacing: 2px; user-select: all; }
+    hr { border: 0; border-top: 1px solid #e8e8ed; margin: 14px 0; }
     [hidden] { display: none; }
   </style>
 </head>
 <body>
   <h1>Recuperar acceso</h1>
-  <p>Si el administrador olvidó su contraseña, escribe su correo y el <b>código de recuperación</b> que se mostró cuando se instaló el programa.</p>
+  <p>Si el administrador olvidó su contraseña, aquí se le crea una <b>contraseña temporal</b>. Elige cómo comprobar que eres el dueño del equipo.</p>
   <form id="form">
-    <label for="email">Correo del usuario</label>
-    <input id="email" type="email" autocomplete="off" required>
-    <label for="code">Código de recuperación</label>
-    <input id="code" type="text" autocomplete="off" placeholder="XXXX-XXXX-XXXX" required>
+    <div id="modeCode">
+      <label for="code">Código de recuperación</label>
+      <input id="code" type="text" autocomplete="off" placeholder="XXXX-XXXX-XXXX">
+      <a href="#" id="lost">No tengo el código de recuperación</a>
+    </div>
+    <div id="modeSupport" hidden>
+      <label>Código de solicitud (envíaselo al desarrollador)</label>
+      <div class="challenge"><code id="challenge">...</code></div>
+      <label for="response">Código de respuesta (que te envía el desarrollador)</label>
+      <input id="response" type="text" autocomplete="off" placeholder="Pega aquí el código de respuesta">
+      <a href="#" id="haveCode">Volver: sí tengo el código de recuperación</a>
+    </div>
+    <label for="email">Correo del usuario <span class="hint">(opcional: si lo dejas vacío se usa el administrador)</span></label>
+    <input id="email" type="email" autocomplete="off">
     <button id="go" type="submit">Generar contraseña temporal</button><button class="secondary" id="close" type="button">Cerrar</button>
   </form>
   <div id="error" class="error" hidden></div>
   <div id="result" class="result" hidden>
-    Contraseña temporal (anótala; solo se muestra ahora):
+    Contraseña temporal para <b id="who"></b> (anótala; solo se muestra ahora):
     <code id="password"></code>
     Al iniciar sesión se le pedirá crear una contraseña propia.
+    <hr>
+    <b>NUEVO código de recuperación</b> (el anterior ya no sirve; anótalo en papel):
+    <code id="newCode"></code>
   </div>
   <script src="recovery.js"></script>
 </body>

@@ -6,7 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createRequire } = require('node:module');
 const { findFreePort, isPortFree } = require('./lib/ports');
-const { loadConfig, verifyRecoveryCode } = require('./lib/config');
+const { loadConfig, saveConfig, rotateRecoveryCode, verifyRecoveryCode } = require('./lib/config');
+const { makeChallenge, verifySupportResponse } = require('./lib/support');
 const { startMongod, ensureReplicaSet, stopMongod } = require('./lib/mongo');
 const { startApi, waitForHealth, runScript, stopApi } = require('./lib/api');
 
@@ -125,8 +126,8 @@ function openRecovery() {
   const win = new BrowserWindow({
     parent: mainWindow ?? undefined,
     modal: Boolean(mainWindow),
-    width: 480,
-    height: 520,
+    width: 520,
+    height: 700,
     resizable: false,
     minimizable: false,
     maximizable: false,
@@ -138,25 +139,44 @@ function openRecovery() {
   win.loadFile(path.join(__dirname, 'ui', 'recovery.html'));
 }
 
-ipcMain.handle('recovery:run', async (_event, { email, code }) => {
+// Código de solicitud para la recuperación con ayuda del desarrollador (se conserva hasta que se use)
+ipcMain.handle('recovery:challenge', () => {
+  if (!config.supportChallenge) {
+    config.supportChallenge = makeChallenge();
+    saveConfig(USER_DATA, config);
+  }
+  return config.supportChallenge;
+});
+
+ipcMain.handle('recovery:run', async (_event, { email, code, response }) => {
   const now = Date.now();
   while (recoveryAttempts.length && now - recoveryAttempts[0] > 10 * 60 * 1000) recoveryAttempts.shift();
   if (recoveryAttempts.length >= 5) return { ok: false, message: 'Demasiados intentos. Espera 10 minutos e inténtalo de nuevo.' };
   recoveryAttempts.push(now);
 
-  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-    return { ok: false, message: 'Escribe un correo válido.' };
-  }
-  if (!verifyRecoveryCode(config, code)) return { ok: false, message: 'El código de recuperación no es correcto.' };
+  const typed = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (typed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) return { ok: false, message: 'Escribe un correo válido (o déjalo vacío para usar el administrador).' };
 
-  const { code: exit, output } = await runScript({ backendDir: BACKEND_DIR, env: apiEnv, script: 'resetPassword.js', args: [email.trim().toLowerCase()] });
-  const match = output.match(/Contraseña temporal para .+?: (\S+)/);
+  const viaSupport = typeof response === 'string' && response.trim() !== '';
+  if (viaSupport) {
+    if (!config.supportChallenge || !verifySupportResponse(config.supportChallenge, response)) {
+      return { ok: false, message: 'El código de respuesta no es correcto para este código de solicitud.' };
+    }
+  } else if (!verifyRecoveryCode(config, code)) {
+    return { ok: false, message: 'El código de recuperación no es correcto.' };
+  }
+
+  // Sin correo: se restablece el administrador (el más antiguo que esté activo)
+  const { code: exit, output } = await runScript({ backendDir: BACKEND_DIR, env: apiEnv, script: 'resetPassword.js', args: [typed || '--admin'] });
+  const match = output.match(/Contraseña temporal para (.+?): (\S+)/);
   if (exit === 0 && match) {
     recoveryAttempts.length = 0;
-    log(`Recuperación de acceso usada para ${email.trim().toLowerCase()}`);
-    return { ok: true, password: match[1] };
+    log(`Recuperación de acceso usada para ${match[1]} (${viaSupport ? 'con ayuda del desarrollador' : 'con código'})`);
+    delete config.supportChallenge; // un código de respuesta sirve una sola vez
+    const newCode = rotateRecoveryCode(USER_DATA, config); // el código usado deja de servir: se entrega uno nuevo
+    return { ok: true, email: match[1], password: match[2], newCode };
   }
-  if (/No existe un usuario/.test(output)) return { ok: false, message: 'No existe un usuario con ese correo.' };
+  if (/No existe un usuario/.test(output)) return { ok: false, message: typed ? 'No existe un usuario con ese correo.' : 'No hay ningún administrador activo.' };
   log(`Falló la recuperación: ${output.slice(0, 300)}`);
   return { ok: false, message: 'No se pudo restablecer la contraseña. Revisa el archivo de registros.' };
 });

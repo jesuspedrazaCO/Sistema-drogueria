@@ -61,4 +61,17 @@ async function loadConfig(userDataDir) {
   return { config, newRecoveryCode };
 }
 
-module.exports = { loadConfig, verifyRecoveryCode, makeRecoveryCode };
+function saveConfig(userDataDir, config) {
+  fs.writeFileSync(path.join(userDataDir, 'config.json'), JSON.stringify(config, null, 2), { mode: 0o600 });
+}
+
+// Cambia el código de recuperación por uno nuevo (el anterior deja de servir) y devuelve el nuevo en claro.
+function rotateRecoveryCode(userDataDir, config) {
+  const code = makeRecoveryCode();
+  const salt = crypto.randomBytes(16).toString('hex');
+  config.recovery = { salt, hash: hashCode(code, salt) };
+  saveConfig(userDataDir, config);
+  return code;
+}
+
+module.exports = { loadConfig, saveConfig, rotateRecoveryCode, verifyRecoveryCode, makeRecoveryCode };

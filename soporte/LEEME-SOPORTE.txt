@@ -1,0 +1,10 @@
+RECUPERAR ACCESO CUANDO EL CLIENTE PERDIO EL CODIGO DE RECUPERACION
+(Solo para el desarrollador. NO subas soporte-privada.pem a GitHub ni la mandes al cliente.)
+
+1. El cliente abre la app > menu Ayuda > "Recuperar acceso de administrador..." > "No tengo el codigo".
+2. Te dicta/manda el "Codigo de solicitud" (ej. ABCD-EFGH-JKLM-NPQR).
+3. En tu PC, en la carpeta del proyecto:
+     node soporte/firmar-recuperacion.mjs ABCD-EFGH-JKLM-NPQR C:\ruta\soporte-privada.pem
+4. Te imprime una linea larga: es el "Codigo de respuesta". Se la envias (WhatsApp, copiar y pegar).
+5. El cliente la pega, pulsa "Generar contrasena temporal" y le sale la clave temporal + un NUEVO codigo de recuperacion.
+Cada codigo de respuesta sirve una sola vez.

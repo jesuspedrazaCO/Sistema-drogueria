@@ -5,7 +5,6 @@ import { toNumber } from '../../lib/forms.js';
 import { formatCOP } from '../../lib/format.js';
 import { Segmented } from '../../components/ui/Segmented.jsx';
 import { Button } from '../../components/ui/Button.jsx';
-import { CustomerPicker } from './CustomerPicker.jsx';
 
 const smallInput = 'h-10 w-full rounded-lg bg-surface px-3 text-[15px] ring-1 ring-inset ring-black/10 placeholder:text-ink-mute/70 focus:outline-none focus:ring-2 focus:ring-brand-500';
 
@@ -86,8 +85,6 @@ export function CartPanel({ cart, setCart, sale, setSale, canDiscount, error, su
 
       {cart.length > 0 && (
         <div className="mt-4 space-y-4 border-t pt-4">
-          <CustomerPicker value={sale.customer} onChange={(customer) => setSale((current) => ({ ...current, customer }))} />
-
           {rxNeeded && !controlled && !rxOpen && (
             <button type="button" onClick={() => setRxOpen(true)} className="w-full rounded-xl bg-warn-bg/60 px-3 py-2.5 text-left text-sm text-warn">
               <span className="font-semibold">Medicamento con fórmula.</span> Si el cliente la trae, toca aquí para registrarla (opcional).

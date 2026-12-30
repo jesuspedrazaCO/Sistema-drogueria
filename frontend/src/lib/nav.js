@@ -9,7 +9,6 @@ import {
   Truck,
   Building2,
   Wallet,
-  Users,
   CircleDollarSign,
   ChartColumn,
   UserCog,
@@ -26,7 +25,6 @@ export const NAV = [
     items: [
       { to: '/ventas/nueva', label: 'Nueva venta', icon: ShoppingCart, roles: ['admin', 'regente', 'vendedor'] },
       { to: '/ventas', label: 'Historial', icon: Receipt, roles: ALL, end: true },
-      { to: '/clientes', label: 'Clientes', icon: Users, roles: ALL },
     ],
   },
   {

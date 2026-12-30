@@ -15,7 +15,6 @@ const NewSale = lazy(() => import('./pages/sales/NewSale.jsx'));
 const Products = lazy(() => import('./pages/Products.jsx'));
 const Alerts = lazy(() => import('./pages/Alerts.jsx'));
 const Sales = lazy(() => import('./pages/Sales.jsx'));
-const Customers = lazy(() => import('./pages/Customers.jsx'));
 const Batches = lazy(() => import('./pages/Batches.jsx'));
 const Kardex = lazy(() => import('./pages/Kardex.jsx'));
 const Suppliers = lazy(() => import('./pages/Suppliers.jsx'));
@@ -50,7 +49,6 @@ export default function App() {
             <Route path="productos" element={<Products />} />
             <Route path="alertas" element={<Alerts />} />
             <Route path="ventas" element={<Sales />} />
-            <Route path="clientes" element={<Customers />} />
             <Route path="lotes" element={<Batches />} />
             <Route element={<RequireRole roles={['admin', 'regente', 'contador']} />}>
               <Route path="kardex" element={<Kardex />} />

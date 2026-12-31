@@ -22,6 +22,7 @@ const Purchases = lazy(() => import('./pages/Purchases.jsx'));
 const NewPurchase = lazy(() => import('./pages/purchases/NewPurchase.jsx'));
 const Payables = lazy(() => import('./pages/Payables.jsx'));
 const Expenses = lazy(() => import('./pages/Expenses.jsx'));
+const SalesExport = lazy(() => import('./pages/SalesExport.jsx'));
 const Reports = lazy(() => import('./pages/Reports.jsx'));
 const Users = lazy(() => import('./pages/Users.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
@@ -69,6 +70,7 @@ export default function App() {
               <Route path="usuarios" element={<Users />} />
               <Route path="ajustes" element={<Settings />} />
             </Route>
+            <Route path="reporte-ventas" element={<SalesExport />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Route>

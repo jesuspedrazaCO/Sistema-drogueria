@@ -48,6 +48,7 @@ export const NAV = [
     section: 'Finanzas',
     items: [
       { to: '/gastos', label: 'Gastos', icon: CircleDollarSign, roles: ['admin', 'contador'] },
+      { to: '/reporte-ventas', label: 'Reporte de ventas', icon: ScrollText, roles: ALL },
       { to: '/reportes', label: 'Reportes', icon: ChartColumn, roles: ['admin', 'regente', 'contador'] },
     ],
   },

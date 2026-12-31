@@ -15,6 +15,8 @@ import { Select } from '../../components/ui/Select.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { ProductPicker } from '../../components/ProductPicker.jsx';
 
+import { QuickProduct } from './QuickProduct.jsx';
+
 const cell = 'h-11 w-full rounded-lg bg-surface px-3 text-[15px] ring-1 ring-inset ring-black/10 placeholder:text-ink-mute/70 focus:outline-none focus:ring-2 focus:ring-brand-500';
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -112,16 +114,18 @@ export default function NewPurchase() {
       <Card className="mb-4">
         <CardHeader title="Productos" subtitle="Busca cada producto y completa lote, vencimiento y costo" />
         <ProductPicker value={null} onChange={addProduct} label="Buscar producto para agregar" />
+        <QuickProduct onCreated={addProduct} />
 
         {lines.length === 0 ? (
           <p className="py-10 text-center text-ink-mute">Aún no agregaste productos.</p>
         ) : (
           <ul className="mt-4 space-y-3">
-            {lines.map((line) => {
+            {[...lines].sort((a, b) => (a.product.area ?? '').localeCompare(b.product.area ?? '')).map((line, index, sorted) => {
               const t = lineTotals(line);
               const batch = line.product.trackBatches;
               return (
                 <li key={line.key} className="rounded-2xl bg-black/[0.03] p-4">
+                  {line.product.area !== sorted[index - 1]?.product.area && <p className="mb-2 font-semibold text-brand-700">{line.product.area === 'ferreteria' ? 'Ferretería' : 'Droguería'}</p>}
                   <div className="flex items-start justify-between gap-3">
                     <p className="font-medium text-ink">{line.product.name} <span className="font-normal text-ink-mute">{line.product.presentation}</span></p>
                     <button type="button" onClick={() => setLines((list) => list.filter((l) => l.key !== line.key))} aria-label={`Quitar ${line.product.name}`} className="rounded-full p-1.5 text-ink-mute hover:bg-black/5 hover:text-bad"><Trash2 className="h-4 w-4" /></button>

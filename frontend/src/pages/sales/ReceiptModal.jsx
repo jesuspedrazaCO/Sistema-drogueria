@@ -15,14 +15,22 @@ export function ReceiptModal({ sale, onClose }) {
             <p className="text-sm text-ink-mute">Recibo N.º {sale.receiptNumber} · {PAYMENT_METHODS[sale.paymentMethod]}</p>
             {sale.paymentMethod === 'cash' && sale.change > 0 && <p className="num mt-2 rounded-full bg-ok-bg px-3 py-1 text-sm font-medium text-ok">Cambio {formatCOP(sale.change)}</p>}
           </div>
+          {[['drogueria', 'Droguería'], ['ferreteria', 'Ferretería']].map(([area, title]) => {
+            const group = sale.items.filter((item) => (item.area ?? 'drogueria') === area);
+            return group.length > 0 && (
+              <div key={area} className="mb-3">
+                <p className="mb-1 text-sm font-semibold text-ink">{title}</p>
           <ul className="divide-y rounded-2xl ring-1 ring-black/[0.06]">
-            {sale.items.map((item) => (
+            {group.map((item) => (
               <li key={item.id ?? item.product} className="flex justify-between gap-3 px-4 py-2.5 text-sm">
                 <span className="min-w-0 truncate text-ink">{formatLineQty(item.quantity, item)} × {item.name}</span>
                 <span className="num text-ink-soft">{formatCOP(item.lineTotal)}</span>
               </li>
             ))}
           </ul>
+              </div>
+            );
+          })}
         </div>
       )}
     </Modal>

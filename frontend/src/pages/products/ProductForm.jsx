@@ -10,6 +10,7 @@ import { Input } from '../../components/ui/Input.jsx';
 import { Select } from '../../components/ui/Select.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { normalizeExpiration, stockItem } from './stockEntry.js';
+import { useScanner } from '../../lib/barcode.js';
 
 const EMPTY = {
   area: 'drogueria', name: '', sku: '', barcode: '', brand: '', category: '', presentation: '', unit: '',
@@ -33,7 +34,7 @@ const fromProduct = (product) => ({
   unitSalePrice: product.unitSalePrice ? String(product.unitSalePrice) : '',
 });
 
-function Check({ label, hint, checked, onChange, disabled }) {
+export function Check({ label, hint, checked, onChange, disabled }) {
   return (
     <label className={`flex items-start gap-3 rounded-xl bg-black/[0.03] px-4 py-3 ${disabled ? 'opacity-60' : 'cursor-pointer'}`}>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 rounded accent-[rgb(var(--brand-600))]" />
@@ -65,6 +66,8 @@ export function ProductForm({ open, product, onClose }) {
 
   const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
   const setValue = (field) => (value) => setForm((current) => ({ ...current, [field]: value }));
+  // Escanear con el formulario abierto llena el código de barras (sin guardar el formulario)
+  useScanner(setValue('barcode'), open);
   const isPharmacy = form.area === 'drogueria';
   const perPack = isPharmacy ? Math.max(1, Math.floor(Number(form.unitsPerPack) || 1)) : 1;
   const salePriceNumber = Number(form.salePrice) || 0;

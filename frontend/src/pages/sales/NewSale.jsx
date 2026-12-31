@@ -4,6 +4,7 @@ import { ShoppingBag, Lock, ScanBarcode } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { can } from '../../lib/permissions.js';
+import { findByBarcode, useScanner } from '../../lib/barcode.js';
 import { toNumber } from '../../lib/forms.js';
 import { formatCOP, formatStock } from '../../lib/format.js';
 import { useDebounced, useDocumentTitle, useIsDesktop } from '../../hooks.js';
@@ -59,16 +60,44 @@ export default function NewSale() {
     });
   };
 
-  // Enter en el buscador: lector de código de barras (coincidencia exacta) o único resultado
+  // Lo que se lee con la pistola: busca el código exacto, lo agrega y muestra el precio
+  const [scan, setScan] = useState(null);
+  const cartRef = useRef(cart);
+  cartRef.current = cart;
+
+  const addScanned = (product) => {
+    const line = cartRef.current.find((l) => l.product.id === product.id);
+    let problem = '';
+    if (product.isControlled && !canControlled) problem = 'Es de control especial: solo lo vende el regente.';
+    else if (!sellable(product)) problem = 'Está agotado.';
+    else if (line && line.quantity >= maxQuantity(line)) problem = 'Ya agregaste todas las existencias.';
+    else addProduct(product);
+    setScan({ product, problem });
+  };
+
+  const lookup = async (code, manual) => {
+    try {
+      const { items, match } = await findByBarcode(code);
+      // Al escribir a mano y pulsar Enter también sirve el único resultado; con la pistola no
+      const product = match ?? (manual && items.length === 1 ? items[0] : null);
+      if (product) {
+        addScanned(product);
+        setSearch('');
+      } else {
+        setScan({ problem: `No hay ningún producto con “${code}”.` });
+      }
+    } catch (err) {
+      setScan({ problem: errorMessage(err) });
+    }
+  };
+
+  useScanner((code) => lookup(code, false), !receipt);
+
   const onSearchKeyDown = (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
-    const text = search.trim().toLowerCase();
-    const match = products.find((p) => p.barcode && p.barcode.toLowerCase() === text) ?? (products.length === 1 ? products[0] : null);
-    if (match) {
-      addProduct(match);
-      setSearch('');
-    }
+    const text = search.trim();
+    if (text) lookup(text, true);
   };
 
   const rxNeeded = cart.some((line) => line.product.requiresPrescription || line.product.isControlled);
@@ -118,6 +147,7 @@ export default function NewSale() {
     setCart([]);
     setSale(EMPTY_SALE);
     setSearch('');
+    setScan(null);
     searchRef.current?.focus();
   };
 
@@ -133,6 +163,15 @@ export default function NewSale() {
         <section aria-label="Productos">
           <SearchInput ref={searchRef} autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')} onKeyDown={onSearchKeyDown} placeholder="Nombre, código de barras o principio activo" label="Buscar producto" />
           <p className="mt-2 flex items-center gap-1.5 px-1 text-xs text-ink-mute"><ScanBarcode className="h-3.5 w-3.5" aria-hidden /> Con el lector, escanea y se agrega solo.</p>
+          {scan && (
+            <div role="status" className={`mt-3 flex items-center justify-between gap-4 rounded-2xl px-4 py-3 ${scan.problem ? 'bg-bad-bg text-bad' : 'bg-brand-50 text-ink'}`}>
+              <span className="min-w-0">
+                {scan.product && <span className="block truncate font-medium">{scan.product.name}</span>}
+                <span className="block text-sm">{scan.problem || 'Agregado a la venta'}</span>
+              </span>
+              {scan.product && <span className="num shrink-0 text-2xl font-semibold">{formatCOP(scan.product.salePrice)}</span>}
+            </div>
+          )}
           <Segmented className="mt-3" label="Área" value={area} onChange={setArea} options={[{ value: '', label: 'Todos' }, { value: 'drogueria', label: 'Droguería' }, { value: 'ferreteria', label: 'Ferretería' }]} />
 
           {isError && <p role="alert" className="mt-4 rounded-xl bg-bad-bg px-4 py-3 text-bad">{errorMessage(loadError)}</p>}

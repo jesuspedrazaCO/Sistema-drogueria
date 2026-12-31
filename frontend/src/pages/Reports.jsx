@@ -8,13 +8,15 @@ import { AREAS, EXPENSE_CATEGORIES, PAYMENT_METHODS } from '../lib/labels.js';
 import { daysBetween, eachDay, rangeById } from '../lib/ranges.js';
 import { formatCOP, formatCompactCOP, formatNumber, formatYMD } from '../lib/format.js';
 import { useDocumentTitle } from '../hooks.js';
+import { downloadReportPdf } from '../lib/salesPdf.js';
+import { Button } from '../components/ui/Button.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { Card, CardHeader } from '../components/ui/Card.jsx';
 import { StatCard } from '../components/ui/StatCard.jsx';
 import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { Segmented } from '../components/ui/Segmented.jsx';
 import { RangePicker } from '../components/RangePicker.jsx';
-import { Banknote, Receipt, Ticket, TrendingUp } from 'lucide-react';
+import { Banknote, Receipt, Download, Ticket, TrendingUp } from 'lucide-react';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -60,7 +62,13 @@ export default function Reports() {
 
   return (
     <>
-      <PageHeader title="Reportes" subtitle={`${formatYMD(from)} – ${formatYMD(to)}`} />
+      <PageHeader title="Reportes" subtitle={`${formatYMD(from)} – ${formatYMD(to)}`}
+        actions={
+          <Button disabled={!s || sales.isFetching || top.isFetching || profit.isFetching || inventory.isFetching || Boolean(error)} onClick={() => downloadReportPdf({ from, to, sales: s, top: items, topBy: by, profit: p, inventory: inv })}>
+            <Download className="h-4 w-4" aria-hidden /> Descargar PDF
+          </Button>
+        }
+      />
       <div className="mb-5"><RangePicker value={rangeId} onChange={setRangeId} /></div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-bad-bg px-4 py-3 text-bad">{errorMessage(error)}</p>}
 

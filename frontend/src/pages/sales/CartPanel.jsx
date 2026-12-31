@@ -45,7 +45,7 @@ export function CartPanel({ cart, setCart, sale, setSale, canDiscount, error, su
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-medium leading-snug text-ink">{line.product.name}</p>
-                  <p className="num text-sm text-ink-mute">{formatCOP(unitPriceOf(line))} {priceLabel(line)}</p>
+                  <p className="num text-sm text-ink-mute">{line.product.area === 'ferreteria' ? 'Ferretería' : 'Droguería'} · {formatCOP(unitPriceOf(line))} {priceLabel(line)}</p>
                 </div>
                 <button type="button" onClick={() => setCart((lines) => lines.filter((l) => l.product.id !== line.product.id))} aria-label={`Quitar ${line.product.name}`} className="rounded-full p-1.5 text-ink-mute hover:bg-black/5 hover:text-bad">
                   <Trash2 className="h-4 w-4" />

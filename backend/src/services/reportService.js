@@ -13,7 +13,7 @@ const completed = (from, to) => ({ status: 'completed', createdAt: { $gte: from,
 // ---------------------------------------------------------------------------
 export async function salesSummary({ from, to, groupBy }) {
   const match = completed(from, to);
-  const [series, methods] = await Promise.all([
+  const [series, methods, areas] = await Promise.all([
     Sale.aggregate([
       { $match: match },
       {
@@ -30,6 +30,12 @@ export async function salesSummary({ from, to, groupBy }) {
     Sale.aggregate([
       { $match: match },
       { $group: { _id: '$paymentMethod', sales: { $sum: '$total' }, count: { $sum: 1 } } },
+      { $sort: { sales: -1 } },
+    ]),
+    Sale.aggregate([
+      { $match: match },
+      { $unwind: '$items' },
+      { $group: { _id: '$items.area', sales: { $sum: '$items.lineTotal' } } },
       { $sort: { sales: -1 } },
     ]),
   ]);
@@ -54,6 +60,7 @@ export async function salesSummary({ from, to, groupBy }) {
       discount: round2(totals.discount),
       averageTicket: totals.count ? round2(totals.sales / totals.count) : 0,
     },
+    byArea: areas.map((row) => ({ area: row._id, sales: round2(row.sales) })),
     byPaymentMethod: methods.map((row) => ({ method: row._id, sales: round2(row.sales), count: row.count })),
   };
 }

@@ -17,6 +17,7 @@ import { SearchInput } from '../components/ui/SearchInput.jsx';
 import { Segmented } from '../components/ui/Segmented.jsx';
 import { Select } from '../components/ui/Select.jsx';
 import { Pagination } from '../components/ui/Pagination.jsx';
+import { BulkProducts } from './products/BulkProducts.jsx';
 import { ProductForm } from './products/ProductForm.jsx';
 import { ProductDetail } from './products/ProductDetail.jsx';
 
@@ -28,6 +29,7 @@ export default function Products() {
   const [stockStatus, setStockStatus] = useState('');
   const [page, setPage] = useState(1);
   const [detailId, setDetailId] = useState(null);
+  const [bulk, setBulk] = useState(false);
   const [form, setForm] = useState({ open: false, product: null });
   const debounced = useDebounced(search);
 
@@ -51,7 +53,12 @@ export default function Products() {
       <PageHeader
         title="Productos"
         subtitle="Catálogo y existencias"
-        actions={canManage && <Button onClick={() => setForm({ open: true, product: null })}><Plus className="h-4 w-4" aria-hidden /> Nuevo</Button>}
+        actions={canManage && (
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setBulk(true)}>Agregar varios</Button>
+            <Button onClick={() => setForm({ open: true, product: null })}><Plus className="h-4 w-4" aria-hidden /> Nuevo</Button>
+          </div>
+        )}
       />
 
       <div className="mb-5 grid gap-3 lg:grid-cols-[1fr_auto_auto]">
@@ -103,6 +110,7 @@ export default function Products() {
       <Pagination page={result?.page ?? 1} pages={result?.pages} total={result?.total} onChange={setPage} />
 
       <ProductDetail id={detailId} onClose={() => setDetailId(null)} onEdit={(product) => { setDetailId(null); setForm({ open: true, product }); }} />
+      {bulk && <BulkProducts onClose={() => setBulk(false)} />}
       <ProductForm open={form.open} product={form.product} onClose={() => setForm({ open: false, product: null })} />
     </>
   );

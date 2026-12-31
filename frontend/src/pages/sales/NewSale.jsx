@@ -10,6 +10,7 @@ import { useDebounced, useDocumentTitle, useIsDesktop } from '../../hooks.js';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { SearchInput } from '../../components/ui/SearchInput.jsx';
 import { Skeleton } from '../../components/ui/Skeleton.jsx';
+import { Segmented } from '../../components/ui/Segmented.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -25,6 +26,7 @@ export default function NewSale() {
   const queryClient = useQueryClient();
   const searchRef = useRef(null);
   const [search, setSearch] = useState('');
+  const [area, setArea] = useState('');
   const [cart, setCart] = useState([]);
   const [sale, setSale] = useState(EMPTY_SALE);
   const [error, setError] = useState('');
@@ -36,8 +38,8 @@ export default function NewSale() {
   const canControlled = can(user, 'sellControlled');
 
   const { data, isLoading, isError, error: loadError } = useQuery({
-    queryKey: ['products', 'pos', debounced],
-    queryFn: () => api.get('/products', { query: { search: debounced, limit: 24, isActive: true, sort: 'name' } }),
+    queryKey: ['products', 'pos', debounced, area],
+    queryFn: () => api.get('/products', { query: { search: debounced, area, limit: 24, isActive: true, sort: 'name' } }),
     placeholderData: keepPreviousData,
   });
   const products = data?.data.items ?? [];
@@ -131,6 +133,7 @@ export default function NewSale() {
         <section aria-label="Productos">
           <SearchInput ref={searchRef} autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')} onKeyDown={onSearchKeyDown} placeholder="Nombre, código de barras o principio activo" label="Buscar producto" />
           <p className="mt-2 flex items-center gap-1.5 px-1 text-xs text-ink-mute"><ScanBarcode className="h-3.5 w-3.5" aria-hidden /> Con el lector, escanea y se agrega solo.</p>
+          <Segmented className="mt-3" label="Área" value={area} onChange={setArea} options={[{ value: '', label: 'Todos' }, { value: 'drogueria', label: 'Droguería' }, { value: 'ferreteria', label: 'Ferretería' }]} />
 
           {isError && <p role="alert" className="mt-4 rounded-xl bg-bad-bg px-4 py-3 text-bad">{errorMessage(loadError)}</p>}
 

@@ -25,8 +25,30 @@ function reportLines(r, from, to) {
   return out;
 }
 
-export function downloadSalesPdf(report, from, to) {
-  const lines = reportLines(report, from, to);
+export const downloadSalesPdf = (report, from, to) => makePdf(reportLines(report, from, to), `ventas_${from}_${to}.pdf`);
+
+// Reporte general de la página Reportes. profit e inventory llegan solo si el rol puede verlos.
+export function downloadReportPdf({ from, to, sales, top, topBy, profit, inventory }) {
+  const out = ['REPORTE GENERAL', `Periodo: ${from} a ${to}`, `Generado: ${when(Date.now())}`, ''];
+  const t = sales.totals;
+  out.push('RESUMEN', `Ventas: ${money(t.sales)}   N. de ventas: ${t.count}   Ticket promedio: ${money(t.averageTicket)}`, '', 'VENTAS POR AREA');
+  for (const r of sales.byArea ?? []) out.push(`  ${cut(AREA[r.area] ?? r.area, 20)} ${money(r.sales).padStart(14)}`);
+  out.push('', 'MEDIOS DE PAGO');
+  for (const r of sales.byPaymentMethod) out.push(`  ${cut(PAY[r.method] ?? r.method, 20)} ${money(r.sales).padStart(14)}`);
+  out.push('', `MAS VENDIDOS (por ${topBy === 'revenue' ? 'ingresos' : 'unidades'})`);
+  for (const r of top) out.push(`  ${cut(r.name, 40)} ${cut(AREA[r.area] ?? '', 11)} ${String(r.quantity).padStart(6)} ${money(r.revenue).padStart(14)}`);
+  if (profit) {
+    out.push('', 'UTILIDAD', `  Ventas sin IVA: ${money(profit.sales.revenueWithoutTax)}`, `  Costo de lo vendido: ${money(profit.costOfGoodsSold)}`,
+      `  Utilidad bruta: ${money(profit.grossProfit)} (margen ${profit.grossMarginPct}%)`, `  Gastos: ${money(profit.expenses.total)}`, `  Utilidad neta: ${money(profit.netProfit)}`);
+  }
+  if (inventory) {
+    out.push('', 'INVENTARIO HOY', `  Unidades: ${inventory.totals.units}   A costo: ${money(inventory.totals.costValue)}   A venta: ${money(inventory.totals.saleValue)}`);
+    for (const r of inventory.byArea) out.push(`  ${cut(AREA[r._id ?? r.area] ?? '', 12)} ${r.units} u.  costo ${money(r.costValue)}  venta ${money(r.saleValue)}`);
+  }
+  return makePdf(out, `reporte_${from}_${to}.pdf`);
+}
+
+function makePdf(lines, filename) {
   const pages = [];
   for (let i = 0; i < lines.length; i += 62) pages.push(lines.slice(i, i + 62));
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>'];
@@ -46,7 +68,7 @@ export function downloadSalesPdf(report, from, to) {
   pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   const bytes = Uint8Array.from(pdf, (c) => c.charCodeAt(0));
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: `ventas_${from}_${to}.pdf` });
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   return bytes;
